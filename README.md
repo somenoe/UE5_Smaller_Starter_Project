@@ -53,6 +53,18 @@ While Volumetric Clouds themselves have not been disabled, the default materials
 
 For the list of disabled features and content, please reference DefaultEngine.ini and DefaultGame.ini
 
+## Running Tests
+
+Tests use the built-in Unreal Automation framework (no extra plugins) and are defined in `Source/StarterRuntime/Private/StarterRuntimeTests.cpp`.
+
+Run them with:
+
+```
+RunTests.cmd
+```
+
+This compiles the editor target and runs the `StarterRuntime` test suite headlessly (`-unattended -nopause -nullrhi`), printing results to the log and exiting with a non-zero code on failure, so it's CI-friendly. Individual tests can be filtered by name, e.g. `Automation RunTests StarterRuntime.Input`.
+
 ## Thanks
 - Siliex for showing me the cool trick to disable all engine / editor plugins
 - Zeblote / Brickadia team for inspiring me to do this in the first place
