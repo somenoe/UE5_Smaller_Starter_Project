@@ -19,7 +19,8 @@ public class StarterRuntime : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-
+			"Slate",
+			"SlateCore"
 		});
 	}
 }

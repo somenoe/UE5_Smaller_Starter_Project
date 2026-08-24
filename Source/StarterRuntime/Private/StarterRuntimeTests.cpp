@@ -4,6 +4,8 @@
 #include "StarterGameMode.h"
 #include "StarterHUD.h"
 
+#include "GameFramework/GameUserSettings.h"
+#include "GenericPlatform/GenericWindow.h"
 #include "InputCoreTypes.h"
 #include "Misc/AutomationTest.h"
 #include "UObject/UObjectGlobals.h"
@@ -46,5 +48,30 @@ bool FStarterEscapeQuitTest::RunTest(const FString& Parameters)
 	AStarterTestPlayerController* PlayerController = NewObject<AStarterTestPlayerController>();
 	PlayerController->OnEscapePressed(EKeys::Escape);
 	TestTrue(TEXT("Escape requests quit"), PlayerController->bQuitRequested);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterHintFontSizeTest,
+	"StarterRuntime.Text.HintFontScalesWithResolution",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterHintFontSizeTest::RunTest(const FString& Parameters)
+{
+	const float FontSize1080 = AStarterHUD::GetHintFontSize(FVector2D(1920.0f, 1080.0f));
+	const float FontSize4K = AStarterHUD::GetHintFontSize(FVector2D(3840.0f, 2160.0f));
+
+	TestTrue(TEXT("Font size is positive"), FontSize1080 > 0.0f);
+	TestTrue(TEXT("Font scales with resolution (4K larger than 1080p)"), FontSize4K > FontSize1080);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterDisplaySettingsTest,
+	"StarterRuntime.Display.NativeResolutionDefaults",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterDisplaySettingsTest::RunTest(const FString& Parameters)
+{
+	const UGameUserSettings* Defaults = GetDefault<UGameUserSettings>();
+	TestTrue(TEXT("Windowed fullscreen by default"), Defaults->GetFullscreenMode() == EWindowMode::WindowedFullscreen);
+
 	return true;
 }
