@@ -7,6 +7,8 @@
 #include "Math/Vector2D.h"
 #include "StarterHUD.generated.h"
 
+class STextBlock;
+
 UCLASS()
 class STARTERRUNTIME_API AStarterHUD : public AHUD
 {
@@ -15,7 +17,21 @@ class STARTERRUNTIME_API AStarterHUD : public AHUD
 public:
 	static FString GetHintText();
 
-	static float GetHintFontSize(const FVector2D& ViewportSize);
+	static float GetHintFontSize(const FVector2D& ViewportSize, float ZoomScale = 1.0f);
+
+	static float GetMinZoomScale();
+	static float GetMaxZoomScale();
+	static float ClampZoomScale(float ZoomScale);
 
 	virtual void BeginPlay() override;
+
+	float GetZoomScale() const;
+	void SetZoomScale(float InZoomScale);
+
+private:
+	void RefreshHint();
+
+	float ZoomScale = 1.0f;
+	float BaseFontSize = 24.0f;
+	TSharedPtr<STextBlock> HintTextBlock;
 };

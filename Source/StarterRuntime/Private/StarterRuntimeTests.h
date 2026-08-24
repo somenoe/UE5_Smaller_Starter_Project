@@ -13,9 +13,21 @@ class AStarterTestPlayerController : public AStarterPlayerController
 
 public:
 	bool bQuitRequested = false;
+	bool bToggleFullscreenRequested = false;
+	float ZoomDeltaReceived = 0.0f;
 
 	virtual void RequestQuit() override
 	{
 		bQuitRequested = true;
+	}
+
+	virtual void ToggleFullscreen() override
+	{
+		bToggleFullscreenRequested = true;
+	}
+
+	virtual void AdjustZoom(float ZoomDelta) override
+	{
+		ZoomDeltaReceived = ZoomDelta;
 	}
 };
