@@ -46,6 +46,10 @@ public:
 	static int32 GetScoreIncrement();
 	static FString GetScoreText(int32 Score);
 
+	static float GetGridMonospacedWidth();
+	static float GetGridLineHeightScale();
+	static float GetGridFontSize(const FVector2D& ViewportSize);
+
 	virtual void BeginPlay() override;
 
 	float GetZoomScale() const;
@@ -66,9 +70,11 @@ private:
 	void RefreshFontSize();
 	void RebuildScreen();
 	void RefreshGameScene();
+	FVector2D GetCurrentViewportSize() const;
 
 	float ZoomScale = 1.0f;
 	float BaseFontSize = 24.0f;
+	FVector2D ViewportSize = FVector2D::ZeroVector;
 	EStarterScreen CurrentScreen = EStarterScreen::Menu;
 	int32 MenuSelectedIndex = 0;
 	FIntPoint PlayerPosition = FIntPoint::ZeroValue;

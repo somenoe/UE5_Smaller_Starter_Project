@@ -161,6 +161,28 @@ FString AStarterHUD::GetScoreText(int32 Score)
 	return FString::Printf(TEXT("Score: %d"), Score);
 }
 
+float AStarterHUD::GetGridMonospacedWidth()
+{
+	return 0.6f;
+}
+
+float AStarterHUD::GetGridLineHeightScale()
+{
+	return 1.6f;
+}
+
+float AStarterHUD::GetGridFontSize(const FVector2D& ViewportSize)
+{
+	const FIntPoint GridSize = GetGridSize();
+	const float MarginFraction = 0.9f;
+
+	const float FontForWidth = ViewportSize.X * MarginFraction / (GridSize.X * GetGridMonospacedWidth());
+	const float FontForHeight = ViewportSize.Y * MarginFraction / (GridSize.Y * GetGridLineHeightScale());
+	const float FontSize = FMath::Min(FontForWidth, FontForHeight);
+
+	return FMath::Max(1.0f, FontSize);
+}
+
 void AStarterHUD::BeginPlay()
 {
 	Super::BeginPlay();
@@ -180,8 +202,8 @@ void AStarterHUD::BeginPlay()
 	{
 		if (GEngine != nullptr && GEngine->GameViewport != nullptr && GEngine->GameViewport->Viewport != nullptr)
 		{
-			const FIntPoint ViewportSize = GEngine->GameViewport->Viewport->GetSizeXY();
-			ReferenceSize = FVector2D(ViewportSize.X, ViewportSize.Y);
+			const FIntPoint LiveViewport = GEngine->GameViewport->Viewport->GetSizeXY();
+			ReferenceSize = FVector2D(LiveViewport.X, LiveViewport.Y);
 		}
 	}
 
@@ -191,6 +213,7 @@ void AStarterHUD::BeginPlay()
 	}
 
 	BaseFontSize = GetHintFontSize(ReferenceSize, 1.0f);
+	ViewportSize = ReferenceSize;
 
 	PlayerPosition = GetPlayerStartPosition();
 	GoalPosition = GetRandomGoalPosition(PlayerPosition);
@@ -351,6 +374,20 @@ FIntPoint AStarterHUD::GetGoalPosition() const
 	return GoalPosition;
 }
 
+FVector2D AStarterHUD::GetCurrentViewportSize() const
+{
+	if (GEngine != nullptr && GEngine->GameViewport != nullptr && GEngine->GameViewport->Viewport != nullptr)
+	{
+		const FIntPoint Size = GEngine->GameViewport->Viewport->GetSizeXY();
+		if (Size.X > 0 && Size.Y > 0)
+		{
+			return FVector2D(Size.X, Size.Y);
+		}
+	}
+
+	return ViewportSize;
+}
+
 void AStarterHUD::RefreshFontSize()
 {
 	const int32 FontSize = FMath::RoundToInt(BaseFontSize * ZoomScale);
@@ -379,9 +416,16 @@ void AStarterHUD::RefreshFontSize()
 		ScoreTextBlock->SetFont(Font);
 	}
 
-	FSlateFontInfo MonospacedFont = Font;
+	FVector2D GridViewportSize = GetCurrentViewportSize();
+	if (GridViewportSize.X <= 0.0f || GridViewportSize.Y <= 0.0f)
+	{
+		GridViewportSize = FVector2D(1920.0f, 1080.0f);
+	}
+
+	const int32 GridFontSize = FMath::RoundToInt(GetGridFontSize(GridViewportSize));
+	FSlateFontInfo MonospacedFont = FCoreStyle::GetDefaultFontStyle("Regular", GridFontSize);
 	MonospacedFont.bForceMonospaced = true;
-	MonospacedFont.MonospacedWidth = 0.6f;
+	MonospacedFont.MonospacedWidth = GetGridMonospacedWidth();
 
 	if (GameGridTextBlock.IsValid())
 	{

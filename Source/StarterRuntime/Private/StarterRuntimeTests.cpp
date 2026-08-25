@@ -327,3 +327,25 @@ bool FStarterScoreTest::RunTest(const FString& Parameters)
 
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterGridFontSizeTest,
+	"StarterRuntime.Game.GridFontSize",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterGridFontSizeTest::RunTest(const FString& Parameters)
+{
+	const FIntPoint GridSize = AStarterHUD::GetGridSize();
+	const float MonospacedWidth = AStarterHUD::GetGridMonospacedWidth();
+	const float LineHeightScale = AStarterHUD::GetGridLineHeightScale();
+
+	const FVector2D SmallViewport(1280.0f, 720.0f);
+	const float SmallFontSize = AStarterHUD::GetGridFontSize(SmallViewport);
+	TestTrue(TEXT("Small viewport grid font is positive"), SmallFontSize > 0.0f);
+	TestTrue(TEXT("Small viewport fits width"), GridSize.X * MonospacedWidth * SmallFontSize <= SmallViewport.X);
+	TestTrue(TEXT("Small viewport fits height"), GridSize.Y * LineHeightScale * SmallFontSize <= SmallViewport.Y);
+
+	const FVector2D LargeViewport(3840.0f, 2160.0f);
+	const float LargeFontSize = AStarterHUD::GetGridFontSize(LargeViewport);
+	TestTrue(TEXT("Larger viewport allows larger font"), LargeFontSize > SmallFontSize);
+
+	return true;
+}
