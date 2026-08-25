@@ -15,6 +15,14 @@
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
+namespace
+{
+	int32 GridCellIndex(const FIntPoint& Position, const FIntPoint& GridSize)
+	{
+		return Position.Y * GridSize.X + Position.X;
+	}
+}
+
 FString AStarterHUD::GetHintText()
 {
 	return TEXT("hello!\n\nwasd - move\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom");
@@ -106,18 +114,38 @@ FIntPoint AStarterHUD::ClampToGrid(const FIntPoint& Position)
 		FMath::Clamp(Position.Y, 0, GridSize.Y - 1));
 }
 
-FIntPoint AStarterHUD::GetRandomGoalPosition(const FIntPoint& Excluded)
+FIntPoint AStarterHUD::GetRandomGoalPosition(const FIntPoint& Player, const TArray<bool>& WallGrid)
 {
 	const FIntPoint GridSize = GetGridSize();
-	FIntPoint Result = Excluded;
-	while (Result == Excluded)
+	TArray<FIntPoint> FloorCells;
+
+	for (int32 Y = 0; Y < GridSize.Y; ++Y)
 	{
-		Result = FIntPoint(FMath::RandRange(0, GridSize.X - 1), FMath::RandRange(0, GridSize.Y - 1));
+		for (int32 X = 0; X < GridSize.X; ++X)
+		{
+			const FIntPoint Cell(X, Y);
+			if (Cell == Player)
+			{
+				continue;
+			}
+
+			const int32 Index = GridCellIndex(Cell, GridSize);
+			if (!WallGrid.IsValidIndex(Index) || !WallGrid[Index])
+			{
+				FloorCells.Add(Cell);
+			}
+		}
 	}
-	return Result;
+
+	if (FloorCells.Num() == 0)
+	{
+		return Player;
+	}
+
+	return FloorCells[FMath::RandRange(0, FloorCells.Num() - 1)];
 }
 
-FString AStarterHUD::RenderGameScene(const FIntPoint& Player, const FIntPoint& Goal)
+FString AStarterHUD::RenderGameScene(const FIntPoint& Player, const FIntPoint& Goal, const TArray<bool>& WallGrid)
 {
 	const FIntPoint GridSize = GetGridSize();
 	FString Scene;
@@ -128,13 +156,18 @@ FString AStarterHUD::RenderGameScene(const FIntPoint& Player, const FIntPoint& G
 		for (int32 X = 0; X < GridSize.X; ++X)
 		{
 			const FIntPoint Cell(X, Y);
+			const int32 Index = GridCellIndex(Cell, GridSize);
 			if (Cell == Player)
 			{
-				Scene.AppendChar(TEXT('o'));
+				Scene.AppendChar(TEXT('P'));
 			}
 			else if (Cell == Goal)
 			{
-				Scene.AppendChar(TEXT('x'));
+				Scene.AppendChar(TEXT('O'));
+			}
+			else if (WallGrid.IsValidIndex(Index) && WallGrid[Index])
+			{
+				Scene.AppendChar(TEXT('X'));
 			}
 			else
 			{
@@ -159,6 +192,194 @@ int32 AStarterHUD::GetScoreIncrement()
 FString AStarterHUD::GetScoreText(int32 Score)
 {
 	return FString::Printf(TEXT("Score: %d"), Score);
+}
+
+float AStarterHUD::GetMinWallFraction()
+{
+	return 0.10f;
+}
+
+float AStarterHUD::GetMaxWallFraction()
+{
+	return 0.25f;
+}
+
+int32 AStarterHUD::CountWalls(const TArray<bool>& WallGrid)
+{
+	int32 Count = 0;
+	for (const bool bWall : WallGrid)
+	{
+		if (bWall)
+		{
+			++Count;
+		}
+	}
+	return Count;
+}
+
+bool AStarterHUD::IsWallAt(const FIntPoint& Position, const FIntPoint& GridSize, const TArray<bool>& WallGrid)
+{
+	if (Position.X < 0 || Position.X >= GridSize.X || Position.Y < 0 || Position.Y >= GridSize.Y)
+	{
+		return true;
+	}
+
+	const int32 Index = GridCellIndex(Position, GridSize);
+	return WallGrid.IsValidIndex(Index) && WallGrid[Index];
+}
+
+bool AStarterHUD::AreAllTilesReachable(const TArray<bool>& WallGrid, const FIntPoint& GridSize, const FIntPoint& Start)
+{
+	const int32 TotalTiles = GridSize.X * GridSize.Y;
+	TArray<bool> Visited;
+	Visited.Init(false, TotalTiles);
+
+	const FIntPoint Directions[] = {
+		FIntPoint(1, 0),
+		FIntPoint(-1, 0),
+		FIntPoint(0, 1),
+		FIntPoint(0, -1),
+	};
+
+	TArray<FIntPoint> Stack;
+	const int32 StartIndex = GridCellIndex(Start, GridSize);
+	Visited[StartIndex] = true;
+	Stack.Add(Start);
+
+	while (Stack.Num() > 0)
+	{
+		const FIntPoint Current = Stack.Pop();
+		for (const FIntPoint& Direction : Directions)
+		{
+			const FIntPoint Next = Current + Direction;
+			if (Next.X < 0 || Next.X >= GridSize.X || Next.Y < 0 || Next.Y >= GridSize.Y)
+			{
+				continue;
+			}
+
+			const int32 NextIndex = GridCellIndex(Next, GridSize);
+			if (Visited[NextIndex] || WallGrid[NextIndex])
+			{
+				continue;
+			}
+
+			Visited[NextIndex] = true;
+			Stack.Add(Next);
+		}
+	}
+
+	for (int32 Index = 0; Index < TotalTiles; ++Index)
+	{
+		if (!WallGrid[Index] && !Visited[Index])
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+TArray<bool> AStarterHUD::GenerateWallGrid(const FIntPoint& GridSize, const FIntPoint& PlayerStart)
+{
+	const int32 TotalTiles = GridSize.X * GridSize.Y;
+	TArray<bool> WallGrid;
+	WallGrid.Init(false, TotalTiles);
+
+	const int32 MinWalls = FMath::Clamp(FMath::RoundToInt(TotalTiles * GetMinWallFraction()), 0, TotalTiles - 1);
+	const int32 MaxWalls = FMath::Clamp(FMath::RoundToInt(TotalTiles * GetMaxWallFraction()), MinWalls, TotalTiles - 1);
+	const int32 TargetWalls = FMath::RandRange(MinWalls, MaxWalls);
+
+	const int32 PlayerIndex = GridCellIndex(PlayerStart, GridSize);
+
+	const FIntPoint Directions[] = {
+		FIntPoint(1, 0),
+		FIntPoint(-1, 0),
+		FIntPoint(0, 1),
+		FIntPoint(0, -1),
+	};
+
+	auto TryPlaceWall = [&](const int32 Index) -> bool
+	{
+		if (Index < 0 || Index >= TotalTiles || Index == PlayerIndex || WallGrid[Index])
+		{
+			return false;
+		}
+
+		WallGrid[Index] = true;
+		if (!AreAllTilesReachable(WallGrid, GridSize, PlayerStart))
+		{
+			WallGrid[Index] = false;
+			return false;
+		}
+
+		return true;
+	};
+
+	int32 PlacedWalls = 0;
+	int32 Guard = 0;
+	const int32 MaxGuard = TotalTiles * TotalTiles;
+
+	while (PlacedWalls < TargetWalls && Guard < MaxGuard)
+	{
+		++Guard;
+
+		const int32 Seed = FMath::RandRange(0, TotalTiles - 1);
+		if (!TryPlaceWall(Seed))
+		{
+			continue;
+		}
+		++PlacedWalls;
+
+		const int32 ClusterTarget = FMath::RandRange(2, 8);
+
+		TArray<int32> Frontier;
+		Frontier.Add(Seed);
+		int32 ClusterSize = 1;
+
+		while (PlacedWalls < TargetWalls && ClusterSize < ClusterTarget && Frontier.Num() > 0)
+		{
+			const int32 FrontierIndex = FMath::RandRange(0, Frontier.Num() - 1);
+			const int32 Current = Frontier[FrontierIndex];
+			Frontier.RemoveAtSwap(FrontierIndex);
+
+			const FIntPoint Position(Current % GridSize.X, Current / GridSize.X);
+
+			int32 Order[4] = { 0, 1, 2, 3 };
+			for (int32 I = 3; I > 0; --I)
+			{
+				const int32 J = FMath::RandRange(0, I);
+				const int32 Temp = Order[I];
+				Order[I] = Order[J];
+				Order[J] = Temp;
+			}
+
+			for (const int32 DirectionIndex : Order)
+			{
+				if (PlacedWalls >= TargetWalls || ClusterSize >= ClusterTarget)
+				{
+					break;
+				}
+
+				const FIntPoint NextPosition = Position + Directions[DirectionIndex];
+				if (NextPosition.X < 0 || NextPosition.X >= GridSize.X || NextPosition.Y < 0 || NextPosition.Y >= GridSize.Y)
+				{
+					continue;
+				}
+
+				const int32 Next = GridCellIndex(NextPosition, GridSize);
+				if (!TryPlaceWall(Next))
+				{
+					continue;
+				}
+
+				++PlacedWalls;
+				++ClusterSize;
+				Frontier.Add(Next);
+			}
+		}
+	}
+
+	return WallGrid;
 }
 
 float AStarterHUD::GetGridMonospacedWidth()
@@ -216,8 +437,10 @@ void AStarterHUD::BeginPlay()
 	ViewportSize = ReferenceSize;
 
 	PlayerPosition = GetPlayerStartPosition();
-	GoalPosition = GetRandomGoalPosition(PlayerPosition);
+	GoalPosition = FIntPoint::ZeroValue;
 	Score = 0;
+	WallGrid.Reset();
+	bLevelGenerated = false;
 
 	const TArray<FString>& MenuItems = GetMenuItems();
 
@@ -285,6 +508,7 @@ void AStarterHUD::BeginPlay()
 			ScoreTextBlock.ToSharedRef()
 		];
 
+	RootOverlay = Overlay;
 	GEngine->GameViewport->AddViewportWidgetContent(Overlay);
 
 	RefreshFontSize();
@@ -332,6 +556,15 @@ void AStarterHUD::NavigateMenu(int32 Direction)
 void AStarterHUD::SelectMenu()
 {
 	CurrentScreen = GetScreenForMenuItem(MenuSelectedIndex);
+	if (CurrentScreen == EStarterScreen::GameScene)
+	{
+		if (!bLevelGenerated)
+		{
+			GenerateLevel();
+			bLevelGenerated = true;
+		}
+		RefreshFontSize();
+	}
 	RebuildScreen();
 }
 
@@ -348,12 +581,18 @@ void AStarterHUD::MovePlayer(const FIntPoint& Delta)
 		return;
 	}
 
-	PlayerPosition = ClampToGrid(PlayerPosition + Delta);
+	const FIntPoint NewPosition = ClampToGrid(PlayerPosition + Delta);
+	if (IsWall(NewPosition))
+	{
+		return;
+	}
+
+	PlayerPosition = NewPosition;
 
 	if (PlayerPosition == GoalPosition)
 	{
 		Score += GetScoreIncrement();
-		GoalPosition = GetRandomGoalPosition(PlayerPosition);
+		GoalPosition = GetRandomGoalPosition(PlayerPosition, WallGrid);
 	}
 
 	RefreshGameScene();
@@ -374,6 +613,19 @@ FIntPoint AStarterHUD::GetGoalPosition() const
 	return GoalPosition;
 }
 
+bool AStarterHUD::IsWall(const FIntPoint& Position) const
+{
+	return IsWallAt(Position, GetGridSize(), WallGrid);
+}
+
+void AStarterHUD::GenerateLevel()
+{
+	PlayerPosition = GetPlayerStartPosition();
+	WallGrid = GenerateWallGrid(GetGridSize(), PlayerPosition);
+	GoalPosition = GetRandomGoalPosition(PlayerPosition, WallGrid);
+	Score = 0;
+}
+
 FVector2D AStarterHUD::GetCurrentViewportSize() const
 {
 	if (GEngine != nullptr && GEngine->GameViewport != nullptr && GEngine->GameViewport->Viewport != nullptr)
@@ -386,6 +638,20 @@ FVector2D AStarterHUD::GetCurrentViewportSize() const
 	}
 
 	return ViewportSize;
+}
+
+float AStarterHUD::GetLayoutScale() const
+{
+	if (RootOverlay.IsValid())
+	{
+		const float Scale = RootOverlay->GetCachedGeometry().Scale;
+		if (Scale > 0.01f)
+		{
+			return Scale;
+		}
+	}
+
+	return 1.0f;
 }
 
 void AStarterHUD::RefreshFontSize()
@@ -417,12 +683,18 @@ void AStarterHUD::RefreshFontSize()
 	}
 
 	FVector2D GridViewportSize = GetCurrentViewportSize();
+	const float LayoutScale = GetLayoutScale();
+	if (LayoutScale > 0.01f)
+	{
+		GridViewportSize /= LayoutScale;
+	}
+
 	if (GridViewportSize.X <= 0.0f || GridViewportSize.Y <= 0.0f)
 	{
 		GridViewportSize = FVector2D(1920.0f, 1080.0f);
 	}
 
-	const int32 GridFontSize = FMath::RoundToInt(GetGridFontSize(GridViewportSize));
+	const int32 GridFontSize = FMath::Max(1, FMath::RoundToInt(GetGridFontSize(GridViewportSize) * ZoomScale));
 	FSlateFontInfo MonospacedFont = FCoreStyle::GetDefaultFontStyle("Regular", GridFontSize);
 	MonospacedFont.bForceMonospaced = true;
 	MonospacedFont.MonospacedWidth = GetGridMonospacedWidth();
@@ -493,7 +765,7 @@ void AStarterHUD::RefreshGameScene()
 {
 	if (GameGridTextBlock.IsValid())
 	{
-		GameGridTextBlock->SetText(FText::FromString(RenderGameScene(PlayerPosition, GoalPosition)));
+		GameGridTextBlock->SetText(FText::FromString(RenderGameScene(PlayerPosition, GoalPosition, WallGrid)));
 	}
 
 	if (ScoreTextBlock.IsValid())

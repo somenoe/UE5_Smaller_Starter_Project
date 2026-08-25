@@ -288,10 +288,11 @@ bool FStarterGridTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Clamp lower X"), Clamped.X == 0);
 	TestTrue(TEXT("Clamp upper Y"), Clamped.Y == GridSize.Y - 1);
 
+	const TArray<bool> NoWalls;
 	const FIntPoint Excluded(3, 3);
 	for (int32 Index = 0; Index < 10; ++Index)
 	{
-		const FIntPoint Goal = AStarterHUD::GetRandomGoalPosition(Excluded);
+		const FIntPoint Goal = AStarterHUD::GetRandomGoalPosition(Excluded, NoWalls);
 		TestTrue(TEXT("Goal within grid"), Goal.X >= 0 && Goal.X < GridSize.X && Goal.Y >= 0 && Goal.Y < GridSize.Y);
 		TestTrue(TEXT("Goal avoids player"), Goal != Excluded);
 	}
@@ -307,11 +308,20 @@ bool FStarterRenderGameSceneTest::RunTest(const FString& Parameters)
 	const FIntPoint GridSize = AStarterHUD::GetGridSize();
 	const FIntPoint Player(2, 1);
 	const FIntPoint Goal(4, 3);
-	const FString Scene = AStarterHUD::RenderGameScene(Player, Goal);
+	const FIntPoint Wall(0, 0);
+	const FIntPoint Empty(6, 5);
+
+	TArray<bool> WallGrid;
+	WallGrid.Init(false, GridSize.X * GridSize.Y);
+	WallGrid[Wall.Y * GridSize.X + Wall.X] = true;
+
+	const FString Scene = AStarterHUD::RenderGameScene(Player, Goal, WallGrid);
 	const int32 Stride = GridSize.X + 1;
 
-	TestTrue(TEXT("Player rendered as o"), Scene[Player.Y * Stride + Player.X] == TEXT('o'));
-	TestTrue(TEXT("Goal rendered as x"), Scene[Goal.Y * Stride + Goal.X] == TEXT('x'));
+	TestTrue(TEXT("Player rendered as P"), Scene[Player.Y * Stride + Player.X] == TEXT('P'));
+	TestTrue(TEXT("Goal rendered as O"), Scene[Goal.Y * Stride + Goal.X] == TEXT('O'));
+	TestTrue(TEXT("Wall rendered as X"), Scene[Wall.Y * Stride + Wall.X] == TEXT('X'));
+	TestTrue(TEXT("Empty rendered as ."), Scene[Empty.Y * Stride + Empty.X] == TEXT('.'));
 
 	return true;
 }
@@ -328,24 +338,218 @@ bool FStarterScoreTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterGridFontSizeTest,
-	"StarterRuntime.Game.GridFontSize",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterGridFitsScreenTest,
+	"StarterRuntime.Game.GridFitsScreen",
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-bool FStarterGridFontSizeTest::RunTest(const FString& Parameters)
+bool FStarterGridFitsScreenTest::RunTest(const FString& Parameters)
 {
 	const FIntPoint GridSize = AStarterHUD::GetGridSize();
 	const float MonospacedWidth = AStarterHUD::GetGridMonospacedWidth();
 	const float LineHeightScale = AStarterHUD::GetGridLineHeightScale();
 
-	const FVector2D SmallViewport(1280.0f, 720.0f);
-	const float SmallFontSize = AStarterHUD::GetGridFontSize(SmallViewport);
-	TestTrue(TEXT("Small viewport grid font is positive"), SmallFontSize > 0.0f);
-	TestTrue(TEXT("Small viewport fits width"), GridSize.X * MonospacedWidth * SmallFontSize <= SmallViewport.X);
-	TestTrue(TEXT("Small viewport fits height"), GridSize.Y * LineHeightScale * SmallFontSize <= SmallViewport.Y);
+	const FVector2D Resolutions[] = {
+		FVector2D(1280.0f, 720.0f),    // 720p
+		FVector2D(1920.0f, 1080.0f),   // 1080p
+		FVector2D(2560.0f, 1440.0f),   // 2K
+		FVector2D(3840.0f, 2160.0f),   // 4K
+	};
 
-	const FVector2D LargeViewport(3840.0f, 2160.0f);
-	const float LargeFontSize = AStarterHUD::GetGridFontSize(LargeViewport);
-	TestTrue(TEXT("Larger viewport allows larger font"), LargeFontSize > SmallFontSize);
+	for (const FVector2D& Viewport : Resolutions)
+	{
+		const float FontSize = AStarterHUD::GetGridFontSize(Viewport);
+		const float GridWidth = GridSize.X * MonospacedWidth * FontSize;
+		const float GridHeight = GridSize.Y * LineHeightScale * FontSize;
+
+		TestTrue(TEXT("Grid font is positive"), FontSize > 0.0f);
+		TestTrue(TEXT("All columns fit the screen width"), GridWidth <= Viewport.X);
+		TestTrue(TEXT("All rows fit the screen height"), GridHeight <= Viewport.Y);
+	}
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterWallClusteringTest,
+	"StarterRuntime.Game.WallClustering",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterWallClusteringTest::RunTest(const FString& Parameters)
+{
+	const FIntPoint GridSize = AStarterHUD::GetGridSize();
+	const FIntPoint PlayerStart = AStarterHUD::GetPlayerStartPosition();
+
+	const FIntPoint Directions[] = {
+		FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1),
+	};
+
+	auto GroupedWallRatio = [&](const TArray<bool>& Walls) -> float
+	{
+		int32 WallCount = 0;
+		int32 GroupedCount = 0;
+
+		for (int32 Y = 0; Y < GridSize.Y; ++Y)
+		{
+			for (int32 X = 0; X < GridSize.X; ++X)
+			{
+				const int32 Index = Y * GridSize.X + X;
+				if (!Walls[Index])
+				{
+					continue;
+				}
+
+				++WallCount;
+
+				bool bHasWallNeighbor = false;
+				for (const FIntPoint& Direction : Directions)
+				{
+					const FIntPoint Neighbor(X + Direction.X, Y + Direction.Y);
+					if (Neighbor.X < 0 || Neighbor.X >= GridSize.X || Neighbor.Y < 0 || Neighbor.Y >= GridSize.Y)
+					{
+						continue;
+					}
+
+					if (Walls[Neighbor.Y * GridSize.X + Neighbor.X])
+					{
+						bHasWallNeighbor = true;
+						break;
+					}
+				}
+
+				if (bHasWallNeighbor)
+				{
+					++GroupedCount;
+				}
+			}
+		}
+
+		return WallCount == 0 ? 1.0f : static_cast<float>(GroupedCount) / static_cast<float>(WallCount);
+	};
+
+	float TotalRatio = 0.0f;
+	const int32 Iterations = 50;
+	for (int32 Iteration = 0; Iteration < Iterations; ++Iteration)
+	{
+		const TArray<bool> Walls = AStarterHUD::GenerateWallGrid(GridSize, PlayerStart);
+		const float Ratio = GroupedWallRatio(Walls);
+		TestTrue(TEXT("Most walls are grouped together"), Ratio >= 0.5f);
+		TotalRatio += Ratio;
+	}
+
+	TestTrue(TEXT("Walls are substantially grouped on average"), (TotalRatio / Iterations) >= 0.7f);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterWallBlockingTest,
+	"StarterRuntime.Game.WallBlocking",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterWallBlockingTest::RunTest(const FString& Parameters)
+{
+	const FIntPoint GridSize = AStarterHUD::GetGridSize();
+	TArray<bool> Walls;
+	Walls.Init(false, GridSize.X * GridSize.Y);
+
+	const FIntPoint WallCell(3, 3);
+	Walls[WallCell.Y * GridSize.X + WallCell.X] = true;
+
+	TestTrue(TEXT("Wall tile blocks movement"), AStarterHUD::IsWallAt(WallCell, GridSize, Walls));
+	TestTrue(TEXT("Floor tile is open"), !AStarterHUD::IsWallAt(FIntPoint(0, 0), GridSize, Walls));
+	TestTrue(TEXT("Out of bounds left blocks"), AStarterHUD::IsWallAt(FIntPoint(-1, 0), GridSize, Walls));
+	TestTrue(TEXT("Out of bounds right blocks"), AStarterHUD::IsWallAt(FIntPoint(GridSize.X, 0), GridSize, Walls));
+	TestTrue(TEXT("Out of bounds top blocks"), AStarterHUD::IsWallAt(FIntPoint(0, -1), GridSize, Walls));
+	TestTrue(TEXT("Out of bounds bottom blocks"), AStarterHUD::IsWallAt(FIntPoint(0, GridSize.Y), GridSize, Walls));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterWallGenerationTest,
+	"StarterRuntime.Game.WallGeneration",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterWallGenerationTest::RunTest(const FString& Parameters)
+{
+	const FIntPoint GridSize = AStarterHUD::GetGridSize();
+	const int32 TotalTiles = GridSize.X * GridSize.Y;
+	const FIntPoint PlayerStart = AStarterHUD::GetPlayerStartPosition();
+	const int32 PlayerIndex = PlayerStart.Y * GridSize.X + PlayerStart.X;
+
+	const FIntPoint Directions[] = {
+		FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1),
+	};
+
+	auto CountReachableFloor = [&](const TArray<bool>& Walls) -> int32
+	{
+		TArray<bool> Visited;
+		Visited.Init(false, TotalTiles);
+
+		TArray<FIntPoint> Stack;
+		Stack.Add(PlayerStart);
+		Visited[PlayerIndex] = true;
+
+		int32 Reachable = 0;
+		while (Stack.Num() > 0)
+		{
+			const FIntPoint Current = Stack.Pop();
+			++Reachable;
+
+			for (const FIntPoint& Direction : Directions)
+			{
+				const FIntPoint Next = Current + Direction;
+				if (Next.X < 0 || Next.X >= GridSize.X || Next.Y < 0 || Next.Y >= GridSize.Y)
+				{
+					continue;
+				}
+
+				const int32 NextIndex = Next.Y * GridSize.X + Next.X;
+				if (Visited[NextIndex] || Walls[NextIndex])
+				{
+					continue;
+				}
+
+				Visited[NextIndex] = true;
+				Stack.Add(Next);
+			}
+		}
+
+		return Reachable;
+	};
+
+	for (int32 Iteration = 0; Iteration < 50; ++Iteration)
+	{
+		const TArray<bool> Walls = AStarterHUD::GenerateWallGrid(GridSize, PlayerStart);
+
+		TestTrue(TEXT("Wall grid covers every tile"), Walls.Num() == TotalTiles);
+
+		const int32 WallCount = AStarterHUD::CountWalls(Walls);
+		const float WallFraction = static_cast<float>(WallCount) / static_cast<float>(TotalTiles);
+		TestTrue(TEXT("Wall count at least minimum fraction"), WallFraction >= AStarterHUD::GetMinWallFraction() - 0.0001f);
+		TestTrue(TEXT("Wall count at most maximum fraction"), WallFraction <= AStarterHUD::GetMaxWallFraction() + 0.0001f);
+
+		TestTrue(TEXT("Player start is not a wall"), !Walls[PlayerIndex]);
+
+		const int32 FloorTiles = TotalTiles - WallCount;
+		TestTrue(TEXT("Every non-wall tile is reachable"), CountReachableFloor(Walls) == FloorTiles);
+
+		TestTrue(TEXT("Generator connectivity check agrees"), AStarterHUD::AreAllTilesReachable(Walls, GridSize, PlayerStart));
+	}
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterGoalPlacementTest,
+	"StarterRuntime.Game.GoalPlacement",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterGoalPlacementTest::RunTest(const FString& Parameters)
+{
+	const FIntPoint GridSize = AStarterHUD::GetGridSize();
+	const FIntPoint PlayerStart = AStarterHUD::GetPlayerStartPosition();
+
+	for (int32 Iteration = 0; Iteration < 50; ++Iteration)
+	{
+		const TArray<bool> Walls = AStarterHUD::GenerateWallGrid(GridSize, PlayerStart);
+		const FIntPoint Goal = AStarterHUD::GetRandomGoalPosition(PlayerStart, Walls);
+
+		TestTrue(TEXT("Goal within grid"), Goal.X >= 0 && Goal.X < GridSize.X && Goal.Y >= 0 && Goal.Y < GridSize.Y);
+		TestTrue(TEXT("Goal avoids player"), Goal != PlayerStart);
+		TestTrue(TEXT("Goal is not a wall"), !Walls[Goal.Y * GridSize.X + Goal.X]);
+	}
 
 	return true;
 }
