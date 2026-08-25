@@ -17,6 +17,7 @@ enum class EStarterScreen : uint8
 	GameScene,
 	SettingsScene,
 	Help,
+	WinScene,
 };
 
 UCLASS()
@@ -46,6 +47,17 @@ public:
 	static FString RenderGameScene(const FIntPoint& Player, const FIntPoint& Goal, const TArray<bool>& WallGrid);
 	static int32 GetScoreIncrement();
 	static FString GetScoreText(int32 Score);
+	static int32 GetScoreToWin();
+
+	static int32 GetMaxLeaderboardEntries();
+	static void AddLeaderboardTime(TArray<float>& Leaderboard, float TimeSeconds);
+	static FString FormatTime(float Seconds);
+	static FString GetWinText(float CompletionTime);
+	static FString GetLeaderboardText(const TArray<float>& Leaderboard);
+
+	static int32 GetWinSceneLineCount();
+	static float GetWinSceneLineHeightScale();
+	static float GetWinSceneFontSize(const FVector2D& ViewportSize);
 
 	static float GetGridMonospacedWidth();
 	static float GetGridLineHeightScale();
@@ -92,12 +104,16 @@ private:
 	FIntPoint GoalPosition = FIntPoint::ZeroValue;
 	int32 Score = 0;
 	TArray<bool> WallGrid;
-	bool bLevelGenerated = false;
+	TArray<float> Leaderboard;
+	float LevelStartTimeSeconds = 0.0f;
+	float LastCompletionTime = 0.0f;
 
 	TSharedPtr<STextBlock> TitleTextBlock;
 	TSharedPtr<STextBlock> SceneTextBlock;
 	TSharedPtr<STextBlock> GameGridTextBlock;
 	TSharedPtr<STextBlock> ScoreTextBlock;
+	TSharedPtr<STextBlock> WinInfoTextBlock;
+	TSharedPtr<STextBlock> WinLeaderboardTextBlock;
 	TSharedPtr<SOverlay> RootOverlay;
 	TArray<TSharedPtr<STextBlock>> MenuItemBlocks;
 };

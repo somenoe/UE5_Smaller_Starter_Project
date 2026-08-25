@@ -332,6 +332,86 @@ bool FStarterScoreTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Score starts at zero text"), AStarterHUD::GetScoreText(0), FString(TEXT("Score: 0")));
 	TestEqual(TEXT("Score increments text"), AStarterHUD::GetScoreText(3), FString(TEXT("Score: 3")));
 	TestTrue(TEXT("Score increment is one"), AStarterHUD::GetScoreIncrement() == 1);
+	TestTrue(TEXT("Win score is ten"), AStarterHUD::GetScoreToWin() == 10);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterLeaderboardTest,
+	"StarterRuntime.Game.Leaderboard",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterLeaderboardTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Leaderboard keeps ten entries"), AStarterHUD::GetMaxLeaderboardEntries() == 10);
+
+	TArray<float> Leaderboard;
+	AStarterHUD::AddLeaderboardTime(Leaderboard, 5.0f);
+	AStarterHUD::AddLeaderboardTime(Leaderboard, 3.0f);
+	AStarterHUD::AddLeaderboardTime(Leaderboard, 4.0f);
+
+	TestTrue(TEXT("Leaderboard sorts fastest first"), Leaderboard.Num() == 3 && Leaderboard[0] == 3.0f && Leaderboard[1] == 4.0f && Leaderboard[2] == 5.0f);
+
+	TArray<float> Many;
+	for (int32 Index = 0; Index < 20; ++Index)
+	{
+		AStarterHUD::AddLeaderboardTime(Many, 20.0f - static_cast<float>(Index));
+	}
+
+	TestTrue(TEXT("Leaderboard trimmed to top ten"), Many.Num() == 10);
+	TestTrue(TEXT("Fastest time is first"), Many[0] == 1.0f);
+	TestTrue(TEXT("Slowest kept time is tenth"), Many[9] == 10.0f);
+
+	const FString LeaderboardText = AStarterHUD::GetLeaderboardText(Leaderboard);
+	TestTrue(TEXT("Leaderboard text ranks entries"), LeaderboardText.Contains(TEXT("1. ")) && LeaderboardText.Contains(TEXT("2. ")) && LeaderboardText.Contains(TEXT("3. ")));
+
+	const auto CountNewlines = [](const FString& Text) -> int32
+	{
+		int32 Count = 0;
+		for (const TCHAR Character : Text)
+		{
+			if (Character == TEXT('\n'))
+			{
+				++Count;
+			}
+		}
+		return Count;
+	};
+
+	TestTrue(TEXT("Partial leaderboard prerenders all ten rows"), CountNewlines(LeaderboardText) == 9);
+	TestTrue(TEXT("Empty rows show a placeholder"), LeaderboardText.Contains(TEXT("10. -")));
+
+	const FString EmptyLeaderboard = AStarterHUD::GetLeaderboardText(TArray<float>());
+	TestTrue(TEXT("Empty leaderboard still renders ten rows"), CountNewlines(EmptyLeaderboard) == 9);
+	TestTrue(TEXT("Empty leaderboard starts at rank one"), EmptyLeaderboard.Contains(TEXT("1. -")));
+
+	TestEqual(TEXT("Time formatted with two decimals"), AStarterHUD::FormatTime(12.5f), FString(TEXT("12.50s")));
+	TestTrue(TEXT("Win text announces victory"), AStarterHUD::GetWinText(7.25f).Contains(TEXT("You Win")));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterWinSceneFitsScreenTest,
+	"StarterRuntime.Game.WinSceneFitsScreen",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterWinSceneFitsScreenTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Win scene shows header plus ten rows"), AStarterHUD::GetWinSceneLineCount() == 1 + AStarterHUD::GetMaxLeaderboardEntries());
+
+	const FVector2D Resolutions[] = {
+		FVector2D(1280.0f, 720.0f),    // 720p
+		FVector2D(1920.0f, 1080.0f),   // 1080p
+		FVector2D(2560.0f, 1440.0f),   // 2K
+		FVector2D(3840.0f, 2160.0f),   // 4K
+	};
+
+	for (const FVector2D& Viewport : Resolutions)
+	{
+		const float FontSize = AStarterHUD::GetWinSceneFontSize(Viewport);
+		const float TotalHeight = static_cast<float>(AStarterHUD::GetWinSceneLineCount()) * AStarterHUD::GetWinSceneLineHeightScale() * FontSize;
+
+		TestTrue(TEXT("Win scene font is positive"), FontSize > 0.0f);
+		TestTrue(TEXT("All leaderboard rows fit the screen height"), TotalHeight <= Viewport.Y);
+	}
 
 	return true;
 }

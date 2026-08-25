@@ -6,6 +6,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Framework/Text/TextLayout.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/PlatformTime.h"
 #include "Math/Color.h"
 #include "Math/IntPoint.h"
 #include "Math/UnrealMathUtility.h"
@@ -192,6 +193,80 @@ int32 AStarterHUD::GetScoreIncrement()
 FString AStarterHUD::GetScoreText(int32 Score)
 {
 	return FString::Printf(TEXT("Score: %d"), Score);
+}
+
+int32 AStarterHUD::GetScoreToWin()
+{
+	return 10;
+}
+
+int32 AStarterHUD::GetMaxLeaderboardEntries()
+{
+	return 10;
+}
+
+void AStarterHUD::AddLeaderboardTime(TArray<float>& Leaderboard, float TimeSeconds)
+{
+	Leaderboard.Add(TimeSeconds);
+	Leaderboard.Sort();
+
+	const int32 MaxEntries = GetMaxLeaderboardEntries();
+	if (Leaderboard.Num() > MaxEntries)
+	{
+		Leaderboard.SetNum(MaxEntries);
+	}
+}
+
+FString AStarterHUD::FormatTime(float Seconds)
+{
+	return FString::Printf(TEXT("%.2fs"), Seconds);
+}
+
+FString AStarterHUD::GetWinText(float CompletionTime)
+{
+	return FString::Printf(TEXT("You Win!\n\nTime: %s"), *FormatTime(CompletionTime));
+}
+
+FString AStarterHUD::GetLeaderboardText(const TArray<float>& Leaderboard)
+{
+	const int32 MaxEntries = GetMaxLeaderboardEntries();
+
+	FString Text;
+	for (int32 Index = 0; Index < MaxEntries; ++Index)
+	{
+		if (Index < Leaderboard.Num())
+		{
+			Text += FString::Printf(TEXT("%d. %s"), Index + 1, *FormatTime(Leaderboard[Index]));
+		}
+		else
+		{
+			Text += FString::Printf(TEXT("%d. -"), Index + 1);
+		}
+
+		if (Index < MaxEntries - 1)
+		{
+			Text += TEXT("\n");
+		}
+	}
+
+	return Text;
+}
+
+int32 AStarterHUD::GetWinSceneLineCount()
+{
+	return 1 + GetMaxLeaderboardEntries();
+}
+
+float AStarterHUD::GetWinSceneLineHeightScale()
+{
+	return 1.5f;
+}
+
+float AStarterHUD::GetWinSceneFontSize(const FVector2D& ViewportSize)
+{
+	const float MarginFraction = 0.9f;
+	const float FontSize = ViewportSize.Y * MarginFraction / (static_cast<float>(GetWinSceneLineCount()) * GetWinSceneLineHeightScale());
+	return FMath::Max(1.0f, FontSize);
 }
 
 float AStarterHUD::GetMinWallFraction()
@@ -440,7 +515,7 @@ void AStarterHUD::BeginPlay()
 	GoalPosition = FIntPoint::ZeroValue;
 	Score = 0;
 	WallGrid.Reset();
-	bLevelGenerated = false;
+	Leaderboard.Reset();
 
 	const TArray<FString>& MenuItems = GetMenuItems();
 
@@ -487,6 +562,16 @@ void AStarterHUD::BeginPlay()
 		.Text(FText::FromString(GetScoreText(Score)))
 		.ColorAndOpacity(FLinearColor::White);
 
+	WinInfoTextBlock = SNew(STextBlock)
+		.Text(FText::GetEmpty())
+		.ColorAndOpacity(FLinearColor::White)
+		.Justification(ETextJustify::Left);
+
+	WinLeaderboardTextBlock = SNew(STextBlock)
+		.Text(FText::GetEmpty())
+		.ColorAndOpacity(FLinearColor::White)
+		.Justification(ETextJustify::Left);
+
 	TSharedRef<SOverlay> Overlay = SNew(SOverlay);
 	Overlay->AddSlot()
 		.HAlign(HAlign_Center)
@@ -506,6 +591,22 @@ void AStarterHUD::BeginPlay()
 		.Padding(24.0f)
 		[
 			ScoreTextBlock.ToSharedRef()
+		];
+	Overlay->AddSlot()
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot()
+				.HAlign(HAlign_Right)
+				.VAlign(VAlign_Center)
+				.Padding(0.0f, 0.0f, 48.0f, 0.0f)
+				[ WinInfoTextBlock.ToSharedRef() ]
+				+ SHorizontalBox::Slot()
+				.HAlign(HAlign_Left)
+				.VAlign(VAlign_Center)
+				.Padding(48.0f, 0.0f, 0.0f, 0.0f)
+				[ WinLeaderboardTextBlock.ToSharedRef() ]
 		];
 
 	RootOverlay = Overlay;
@@ -558,11 +659,7 @@ void AStarterHUD::SelectMenu()
 	CurrentScreen = GetScreenForMenuItem(MenuSelectedIndex);
 	if (CurrentScreen == EStarterScreen::GameScene)
 	{
-		if (!bLevelGenerated)
-		{
-			GenerateLevel();
-			bLevelGenerated = true;
-		}
+		GenerateLevel();
 		RefreshFontSize();
 	}
 	RebuildScreen();
@@ -592,6 +689,17 @@ void AStarterHUD::MovePlayer(const FIntPoint& Delta)
 	if (PlayerPosition == GoalPosition)
 	{
 		Score += GetScoreIncrement();
+
+		if (Score >= GetScoreToWin())
+		{
+			const float Elapsed = static_cast<float>(FPlatformTime::Seconds()) - LevelStartTimeSeconds;
+			AddLeaderboardTime(Leaderboard, Elapsed);
+			LastCompletionTime = Elapsed;
+			CurrentScreen = EStarterScreen::WinScene;
+			RebuildScreen();
+			return;
+		}
+
 		GoalPosition = GetRandomGoalPosition(PlayerPosition, WallGrid);
 	}
 
@@ -624,6 +732,7 @@ void AStarterHUD::GenerateLevel()
 	WallGrid = GenerateWallGrid(GetGridSize(), PlayerPosition);
 	GoalPosition = GetRandomGoalPosition(PlayerPosition, WallGrid);
 	Score = 0;
+	LevelStartTimeSeconds = static_cast<float>(FPlatformTime::Seconds());
 }
 
 FVector2D AStarterHUD::GetCurrentViewportSize() const
@@ -694,6 +803,19 @@ void AStarterHUD::RefreshFontSize()
 		GridViewportSize = FVector2D(1920.0f, 1080.0f);
 	}
 
+	const int32 WinFontSize = FMath::Max(1, FMath::RoundToInt(GetWinSceneFontSize(GridViewportSize)));
+	const FSlateFontInfo WinFont = FCoreStyle::GetDefaultFontStyle("Regular", WinFontSize);
+
+	if (WinInfoTextBlock.IsValid())
+	{
+		WinInfoTextBlock->SetFont(WinFont);
+	}
+
+	if (WinLeaderboardTextBlock.IsValid())
+	{
+		WinLeaderboardTextBlock->SetFont(WinFont);
+	}
+
 	const int32 GridFontSize = FMath::Max(1, FMath::RoundToInt(GetGridFontSize(GridViewportSize) * ZoomScale));
 	FSlateFontInfo MonospacedFont = FCoreStyle::GetDefaultFontStyle("Regular", GridFontSize);
 	MonospacedFont.bForceMonospaced = true;
@@ -710,7 +832,8 @@ void AStarterHUD::RebuildScreen()
 	const TArray<FString>& MenuItems = GetMenuItems();
 	const bool bInMenu = (CurrentScreen == EStarterScreen::Menu);
 	const bool bInGame = (CurrentScreen == EStarterScreen::GameScene);
-	const bool bInTextScene = !bInMenu && !bInGame;
+	const bool bInWin = (CurrentScreen == EStarterScreen::WinScene);
+	const bool bInTextScene = (CurrentScreen == EStarterScreen::SettingsScene) || (CurrentScreen == EStarterScreen::Help);
 
 	if (TitleTextBlock.IsValid())
 	{
@@ -742,6 +865,24 @@ void AStarterHUD::RebuildScreen()
 		if (bInTextScene)
 		{
 			SceneTextBlock->SetText(FText::FromString(GetScreenText(CurrentScreen)));
+		}
+	}
+
+	if (WinInfoTextBlock.IsValid())
+	{
+		WinInfoTextBlock->SetVisibility(bInWin ? EVisibility::Visible : EVisibility::Collapsed);
+		if (bInWin)
+		{
+			WinInfoTextBlock->SetText(FText::FromString(GetWinText(LastCompletionTime)));
+		}
+	}
+
+	if (WinLeaderboardTextBlock.IsValid())
+	{
+		WinLeaderboardTextBlock->SetVisibility(bInWin ? EVisibility::Visible : EVisibility::Collapsed);
+		if (bInWin)
+		{
+			WinLeaderboardTextBlock->SetText(FText::FromString(TEXT("Leaderboard:\n") + GetLeaderboardText(Leaderboard)));
 		}
 	}
 
