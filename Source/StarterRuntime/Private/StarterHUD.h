@@ -4,12 +4,15 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "Math/Color.h"
 #include "Math/IntPoint.h"
 #include "Math/Vector2D.h"
 #include "StarterHUD.generated.h"
 
 class STextBlock;
 class SOverlay;
+class SRichTextBlock;
+class FSlateStyleSet;
 
 enum class EStarterScreen : uint8
 {
@@ -45,6 +48,11 @@ public:
 	static FIntPoint ClampToGrid(const FIntPoint& Position);
 	static FIntPoint GetRandomGoalPosition(const FIntPoint& Player, const TArray<bool>& WallGrid);
 	static FString RenderGameScene(const FIntPoint& Player, const FIntPoint& Goal, const TArray<bool>& WallGrid);
+	static FString RenderGameSceneMarkup(const FIntPoint& Player, const FIntPoint& Goal, const TArray<bool>& WallGrid);
+	static FLinearColor GetFloorColor();
+	static FLinearColor GetPlayerColor();
+	static FLinearColor GetWallColor();
+	static FLinearColor GetGoalColor();
 	static int32 GetScoreIncrement();
 	static FString GetScoreText(int32 Score);
 	static int32 GetScoreToWin();
@@ -110,10 +118,11 @@ private:
 
 	TSharedPtr<STextBlock> TitleTextBlock;
 	TSharedPtr<STextBlock> SceneTextBlock;
-	TSharedPtr<STextBlock> GameGridTextBlock;
+	TSharedPtr<SRichTextBlock> GameGridTextBlock;
 	TSharedPtr<STextBlock> ScoreTextBlock;
 	TSharedPtr<STextBlock> WinInfoTextBlock;
 	TSharedPtr<STextBlock> WinLeaderboardTextBlock;
 	TSharedPtr<SOverlay> RootOverlay;
+	TSharedPtr<FSlateStyleSet> MapStyleSet;
 	TArray<TSharedPtr<STextBlock>> MenuItemBlocks;
 };

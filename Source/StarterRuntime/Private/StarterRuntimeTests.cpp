@@ -324,6 +324,41 @@ bool FStarterRenderGameSceneTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMapColorTest,
+	"StarterRuntime.Game.MapColors",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterMapColorTest::RunTest(const FString& Parameters)
+{
+	const FIntPoint GridSize = AStarterHUD::GetGridSize();
+	const FIntPoint Player(2, 1);
+	const FIntPoint Goal(4, 3);
+	const FIntPoint Wall(0, 0);
+	const FIntPoint Empty(6, 5);
+
+	TArray<bool> WallGrid;
+	WallGrid.Init(false, GridSize.X * GridSize.Y);
+	WallGrid[Wall.Y * GridSize.X + Wall.X] = true;
+
+	const FString Markup = AStarterHUD::RenderGameSceneMarkup(Player, Goal, WallGrid);
+
+	TestTrue(TEXT("Markup wraps player with Player style"), Markup.Contains(TEXT("<Player>P</>")));
+	TestTrue(TEXT("Markup wraps goal with Goal style"), Markup.Contains(TEXT("<Goal>O</>")));
+	TestTrue(TEXT("Markup wraps wall with Wall style"), Markup.Contains(TEXT("<Wall>X</>")));
+	TestTrue(TEXT("Markup wraps floor with Floor style"), Markup.Contains(TEXT("<Floor>.</>")));
+
+	const FLinearColor FloorColor = AStarterHUD::GetFloorColor();
+	const FLinearColor PlayerColor = AStarterHUD::GetPlayerColor();
+	const FLinearColor WallColor = AStarterHUD::GetWallColor();
+	const FLinearColor GoalColor = AStarterHUD::GetGoalColor();
+
+	TestTrue(TEXT("Floor is dark gray"), FloorColor.Equals(FLinearColor(0.35f, 0.35f, 0.35f), 0.001f));
+	TestTrue(TEXT("Player is neon green"), PlayerColor.G > 0.9f && PlayerColor.R < 0.4f && PlayerColor.B < 0.4f);
+	TestTrue(TEXT("Wall is white"), WallColor.Equals(FLinearColor::White, 0.001f));
+	TestTrue(TEXT("Goal is gold"), GoalColor.R > 0.9f && GoalColor.G > 0.8f && GoalColor.B < 0.2f);
+
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterScoreTest,
 	"StarterRuntime.Game.Score",
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)

@@ -11,9 +11,11 @@
 #include "Math/IntPoint.h"
 #include "Math/UnrealMathUtility.h"
 #include "Styling/CoreStyle.h"
+#include "Styling/SlateStyle.h"
 #include "UnrealClient.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
+#include "Widgets/Text/SRichTextBlock.h"
 #include "Widgets/Text/STextBlock.h"
 
 namespace
@@ -183,6 +185,64 @@ FString AStarterHUD::RenderGameScene(const FIntPoint& Player, const FIntPoint& G
 	}
 
 	return Scene;
+}
+
+FString AStarterHUD::RenderGameSceneMarkup(const FIntPoint& Player, const FIntPoint& Goal, const TArray<bool>& WallGrid)
+{
+	const FIntPoint GridSize = GetGridSize();
+	FString Scene;
+
+	for (int32 Y = 0; Y < GridSize.Y; ++Y)
+	{
+		for (int32 X = 0; X < GridSize.X; ++X)
+		{
+			const FIntPoint Cell(X, Y);
+			const int32 Index = GridCellIndex(Cell, GridSize);
+			if (Cell == Player)
+			{
+				Scene += TEXT("<Player>P</>");
+			}
+			else if (Cell == Goal)
+			{
+				Scene += TEXT("<Goal>O</>");
+			}
+			else if (WallGrid.IsValidIndex(Index) && WallGrid[Index])
+			{
+				Scene += TEXT("<Wall>X</>");
+			}
+			else
+			{
+				Scene += TEXT("<Floor>.</>");
+			}
+		}
+
+		if (Y < GridSize.Y - 1)
+		{
+			Scene.AppendChar(TEXT('\n'));
+		}
+	}
+
+	return Scene;
+}
+
+FLinearColor AStarterHUD::GetFloorColor()
+{
+	return FLinearColor(0.35f, 0.35f, 0.35f);
+}
+
+FLinearColor AStarterHUD::GetPlayerColor()
+{
+	return FLinearColor(0.22f, 1.0f, 0.08f);
+}
+
+FLinearColor AStarterHUD::GetWallColor()
+{
+	return FLinearColor(1.0f, 1.0f, 1.0f);
+}
+
+FLinearColor AStarterHUD::GetGoalColor()
+{
+	return FLinearColor(1.0f, 0.84f, 0.0f);
 }
 
 int32 AStarterHUD::GetScoreIncrement()
@@ -553,9 +613,11 @@ void AStarterHUD::BeginPlay()
 		.Padding(0.0f, 16.0f)
 		[ SceneTextBlock.ToSharedRef() ];
 
-	GameGridTextBlock = SNew(STextBlock)
+	MapStyleSet = MakeShareable(new FSlateStyleSet(TEXT("StarterMapStyles")));
+
+	GameGridTextBlock = SNew(SRichTextBlock)
 		.Text(FText::GetEmpty())
-		.ColorAndOpacity(FLinearColor::White)
+		.DecoratorStyleSet(MapStyleSet.Get())
 		.Justification(ETextJustify::Center);
 
 	ScoreTextBlock = SNew(STextBlock)
@@ -821,9 +883,28 @@ void AStarterHUD::RefreshFontSize()
 	MonospacedFont.bForceMonospaced = true;
 	MonospacedFont.MonospacedWidth = GetGridMonospacedWidth();
 
+	if (MapStyleSet.IsValid())
+	{
+		const auto MakeMapStyle = [&MonospacedFont](const FLinearColor& Color)
+		{
+			FTextBlockStyle Style = FTextBlockStyle::GetDefault();
+			Style.SetFont(MonospacedFont);
+			Style.SetColorAndOpacity(Color);
+			return Style;
+		};
+
+		MapStyleSet->Set(TEXT("Floor"), MakeMapStyle(GetFloorColor()));
+		MapStyleSet->Set(TEXT("Player"), MakeMapStyle(GetPlayerColor()));
+		MapStyleSet->Set(TEXT("Wall"), MakeMapStyle(GetWallColor()));
+		MapStyleSet->Set(TEXT("Goal"), MakeMapStyle(GetGoalColor()));
+	}
+
 	if (GameGridTextBlock.IsValid())
 	{
-		GameGridTextBlock->SetFont(MonospacedFont);
+		FTextBlockStyle DefaultMapStyle = FTextBlockStyle::GetDefault();
+		DefaultMapStyle.SetFont(MonospacedFont);
+		GameGridTextBlock->SetTextStyle(DefaultMapStyle);
+		GameGridTextBlock->Refresh();
 	}
 }
 
@@ -906,7 +987,7 @@ void AStarterHUD::RefreshGameScene()
 {
 	if (GameGridTextBlock.IsValid())
 	{
-		GameGridTextBlock->SetText(FText::FromString(RenderGameScene(PlayerPosition, GoalPosition, WallGrid)));
+		GameGridTextBlock->SetText(FText::FromString(RenderGameSceneMarkup(PlayerPosition, GoalPosition, WallGrid)));
 	}
 
 	if (ScoreTextBlock.IsValid())
