@@ -16,11 +16,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterHintTextTest,
 bool FStarterHintTextTest::RunTest(const FString& Parameters)
 {
 	const FString Hint = AStarterHUD::GetHintText();
-	TestEqual(TEXT("Hint text matches"), Hint, FString(TEXT("hello!\n\nwasd / arrows - move\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom")));
+	TestEqual(TEXT("Hint text matches"), Hint, FString(TEXT("hello!\n\nwasd / arrows - move\nup / down - navigate\nenter - select\nesc - back\nctrl+q - quit\nf11 - toggle fullscreen\n+ / - - zoom")));
 	TestTrue(TEXT("Hint mentions movement keys"), Hint.Contains(TEXT("wasd")));
 	TestTrue(TEXT("Hint mentions navigation keys"), Hint.Contains(TEXT("navigate")));
 	TestTrue(TEXT("Hint mentions select key"), Hint.Contains(TEXT("enter")));
-	TestTrue(TEXT("Hint mentions exit key"), Hint.Contains(TEXT("esc")));
+	TestTrue(TEXT("Hint mentions back key"), Hint.Contains(TEXT("esc")));
+	TestTrue(TEXT("Hint mentions quit chord"), Hint.Contains(TEXT("ctrl+q")));
 	TestTrue(TEXT("Hint mentions fullscreen key"), Hint.Contains(TEXT("f11")));
 	TestTrue(TEXT("Hint mentions zoom keys"), Hint.Contains(TEXT("+")) && Hint.Contains(TEXT("zoom")));
 	return true;
@@ -38,12 +39,29 @@ bool FStarterGameModeWiringTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterQuitKeyTest,
-	"StarterRuntime.Input.QuitKey",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterBackKeyTest,
+	"StarterRuntime.Input.BackKey",
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-bool FStarterQuitKeyTest::RunTest(const FString& Parameters)
+bool FStarterBackKeyTest::RunTest(const FString& Parameters)
 {
-	TestTrue(TEXT("Quit key is Escape"), AStarterPlayerController::GetQuitKey() == EKeys::Escape);
+	TestTrue(TEXT("Back key is Escape"), AStarterPlayerController::GetBackKey() == EKeys::Escape);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterExitChordTest,
+	"StarterRuntime.Input.ExitChord",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterExitChordTest::RunTest(const FString& Parameters)
+{
+	const TArray<FKey>& ModifierKeys = AStarterPlayerController::GetExitModifierKeys();
+
+	TestTrue(TEXT("Exit key is Q"), AStarterPlayerController::GetExitKey() == EKeys::Q);
+	TestTrue(TEXT("Exit modifier includes left ctrl"), ModifierKeys.Contains(EKeys::LeftControl));
+	TestTrue(TEXT("Exit modifier includes right ctrl"), ModifierKeys.Contains(EKeys::RightControl));
+	TestTrue(TEXT("Q with ctrl is exit"), AStarterPlayerController::IsExitChord(EKeys::Q, true));
+	TestTrue(TEXT("Q without ctrl is not exit"), !AStarterPlayerController::IsExitChord(EKeys::Q, false));
+	TestTrue(TEXT("Other key with ctrl is not exit"), !AStarterPlayerController::IsExitChord(EKeys::Escape, true));
+
 	return true;
 }
 
@@ -72,14 +90,18 @@ bool FStarterZoomKeysTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterEscapeQuitTest,
-	"StarterRuntime.Input.EscapeRequestsQuit",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterBackActionTest,
+	"StarterRuntime.Input.BackRouting",
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-bool FStarterEscapeQuitTest::RunTest(const FString& Parameters)
+bool FStarterBackActionTest::RunTest(const FString& Parameters)
 {
-	AStarterTestPlayerController* PlayerController = NewObject<AStarterTestPlayerController>();
-	PlayerController->OnEscapePressed(EKeys::Escape);
-	TestTrue(TEXT("Escape requests quit"), PlayerController->bQuitRequested);
+	TestTrue(TEXT("Back from game pauses"), AStarterPlayerController::GetBackAction(EStarterScreen::GameScene) == EStarterBackAction::Pause);
+	TestTrue(TEXT("Back from pause resumes"), AStarterPlayerController::GetBackAction(EStarterScreen::PauseScene) == EStarterBackAction::Resume);
+	TestTrue(TEXT("Back from settings goes to menu"), AStarterPlayerController::GetBackAction(EStarterScreen::SettingsScene) == EStarterBackAction::MainMenu);
+	TestTrue(TEXT("Back from help goes to menu"), AStarterPlayerController::GetBackAction(EStarterScreen::Help) == EStarterBackAction::MainMenu);
+	TestTrue(TEXT("Back from win goes to menu"), AStarterPlayerController::GetBackAction(EStarterScreen::WinScene) == EStarterBackAction::MainMenu);
+	TestTrue(TEXT("Back from menu does nothing"), AStarterPlayerController::GetBackAction(EStarterScreen::Menu) == EStarterBackAction::None);
+
 	return true;
 }
 
@@ -264,11 +286,10 @@ bool FStarterMenuShortcutKeysTest::RunTest(const FString& Parameters)
 {
 	const TArray<FKey>& ShortcutKeys = AStarterPlayerController::GetMenuShortcutKeys();
 
-	TestTrue(TEXT("One shortcut per menu item"), ShortcutKeys.Num() == AStarterHUD::GetMenuItems().Num());
+	TestTrue(TEXT("One shortcut per selectable menu item"), ShortcutKeys.Num() == AStarterHUD::GetMenuItems().Num() - 1);
 	TestTrue(TEXT("Enter Game shortcut is E"), ShortcutKeys[0] == EKeys::E);
 	TestTrue(TEXT("Settings shortcut is S"), ShortcutKeys[1] == EKeys::S);
 	TestTrue(TEXT("Hints/Help shortcut is H"), ShortcutKeys[2] == EKeys::H);
-	TestTrue(TEXT("Exit shortcut is Q"), ShortcutKeys[3] == EKeys::Q);
 
 	return true;
 }
@@ -280,11 +301,12 @@ bool FStarterMenuShortcutLabelsTest::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("Shortcut text is bracketed and lowercased"), AStarterHUD::GetShortcutText(EKeys::E), FString(TEXT("[e]")));
 	TestEqual(TEXT("Restart label shows its shortcut"), AStarterHUD::GetRestartLabel(), FString(TEXT("Restart [r]")));
+	TestEqual(TEXT("Exit shortcut text shows ctrl modifier"), AStarterHUD::GetExitShortcutText(), FString(TEXT("[ctrl+q]")));
 
 	TestTrue(TEXT("Enter Game label shows shortcut"), AStarterHUD::GetMenuLabel(0).Contains(TEXT("[e]")));
 	TestTrue(TEXT("Settings label shows shortcut"), AStarterHUD::GetMenuLabel(1).Contains(TEXT("[s]")));
 	TestTrue(TEXT("Hints/Help label shows shortcut"), AStarterHUD::GetMenuLabel(2).Contains(TEXT("[h]")));
-	TestTrue(TEXT("Exit label shows shortcut"), AStarterHUD::GetMenuLabel(3).Contains(TEXT("[q]")));
+	TestTrue(TEXT("Exit label shows shortcut"), AStarterHUD::GetMenuLabel(3).Contains(TEXT("[ctrl+q]")));
 
 	TestEqual(TEXT("Out of range label is empty"), AStarterHUD::GetMenuLabel(99), FString(TEXT("")));
 
@@ -301,11 +323,42 @@ bool FStarterMenuShortcutWiringTest::RunTest(const FString& Parameters)
 	PlayerController->OnMenuShortcutPressed(EKeys::E);
 	TestTrue(TEXT("E selects Enter Game"), PlayerController->SelectedMenuItemIndex == 0);
 
+	PlayerController->OnMenuShortcutPressed(EKeys::H);
+	TestTrue(TEXT("H selects Hints/Help"), PlayerController->SelectedMenuItemIndex == 2);
+
 	PlayerController->OnMenuShortcutPressed(EKeys::Q);
-	TestTrue(TEXT("Q selects Exit"), PlayerController->SelectedMenuItemIndex == 3);
+	TestTrue(TEXT("Q is not a menu shortcut"), PlayerController->SelectedMenuItemIndex == 2);
 
 	PlayerController->OnMenuShortcutPressed(EKeys::Z);
-	TestTrue(TEXT("Unmapped key selects nothing"), PlayerController->SelectedMenuItemIndex == 3);
+	TestTrue(TEXT("Unmapped key selects nothing"), PlayerController->SelectedMenuItemIndex == 2);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterPauseMenuTest,
+	"StarterRuntime.Menu.PauseMenu",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterPauseMenuTest::RunTest(const FString& Parameters)
+{
+	const TArray<FString>& Items = AStarterHUD::GetPauseMenuItems();
+
+	TestEqual(TEXT("Pause title is Paused"), AStarterHUD::GetPauseMenuTitle(), FString(TEXT("Paused")));
+	TestTrue(TEXT("Pause menu has two items"), Items.Num() == 2);
+	TestEqual(TEXT("First item is Continue"), Items[0], FString(TEXT("Continue")));
+	TestEqual(TEXT("Second item is Main Menu"), Items[1], FString(TEXT("Main Menu")));
+	TestTrue(TEXT("Continue resumes the game"), AStarterHUD::GetScreenForPauseMenuItem(0) == EStarterScreen::GameScene);
+	TestTrue(TEXT("Main Menu goes to the menu"), AStarterHUD::GetScreenForPauseMenuItem(1) == EStarterScreen::Menu);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterPauseTimerTest,
+	"StarterRuntime.Game.PauseTimer",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterPauseTimerTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Resume shifts start time by paused duration"), AStarterHUD::ResumeLevelTimer(100.0f, 105.0f, 108.0f) == 103.0f);
+	TestTrue(TEXT("Zero-length pause keeps start time"), AStarterHUD::ResumeLevelTimer(100.0f, 108.0f, 108.0f) == 100.0f);
 
 	return true;
 }

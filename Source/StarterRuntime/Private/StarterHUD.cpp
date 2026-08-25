@@ -30,7 +30,7 @@ namespace
 
 FString AStarterHUD::GetHintText()
 {
-	return TEXT("hello!\n\nwasd / arrows - move\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom");
+	return TEXT("hello!\n\nwasd / arrows - move\nup / down - navigate\nenter - select\nesc - back\nctrl+q - quit\nf11 - toggle fullscreen\n+ / - - zoom");
 }
 
 float AStarterHUD::GetHintFontSize(const FVector2D& ViewportSize, float ZoomScale)
@@ -82,6 +82,11 @@ FString AStarterHUD::GetMenuLabel(int32 Index)
 		return TEXT("");
 	}
 
+	if (Index == GetExitMenuItemIndex())
+	{
+		return Items[Index] + TEXT(" ") + GetExitShortcutText();
+	}
+
 	const TArray<FKey>& ShortcutKeys = AStarterPlayerController::GetMenuShortcutKeys();
 	if (ShortcutKeys.IsValidIndex(Index))
 	{
@@ -94,6 +99,40 @@ FString AStarterHUD::GetMenuLabel(int32 Index)
 FString AStarterHUD::GetRestartLabel()
 {
 	return TEXT("Restart ") + GetShortcutText(AStarterPlayerController::GetRestartKey());
+}
+
+FString AStarterHUD::GetExitShortcutText()
+{
+	return FString::Printf(TEXT("[ctrl+%s]"), *AStarterPlayerController::GetExitKey().ToString().ToLower());
+}
+
+FString AStarterHUD::GetPauseMenuTitle()
+{
+	return TEXT("Paused");
+}
+
+const TArray<FString>& AStarterHUD::GetPauseMenuItems()
+{
+	static const TArray<FString> Items = { TEXT("Continue"), TEXT("Main Menu") };
+	return Items;
+}
+
+EStarterScreen AStarterHUD::GetScreenForPauseMenuItem(int32 Index)
+{
+	switch (Index)
+	{
+	case 0:
+		return EStarterScreen::GameScene;
+	case 1:
+		return EStarterScreen::Menu;
+	default:
+		return EStarterScreen::PauseScene;
+	}
+}
+
+float AStarterHUD::ResumeLevelTimer(float LevelStartTimeSeconds, float PauseStartTimeSeconds, float ResumeTimeSeconds)
+{
+	return LevelStartTimeSeconds + (ResumeTimeSeconds - PauseStartTimeSeconds);
 }
 
 EStarterScreen AStarterHUD::GetScreenForMenuItem(int32 Index)
@@ -638,6 +677,21 @@ void AStarterHUD::BeginPlay()
 			[ ItemBlock.ToSharedRef() ];
 	}
 
+	const TArray<FString>& PauseItems = GetPauseMenuItems();
+	PauseItemBlocks.Reserve(PauseItems.Num());
+	for (int32 Index = 0; Index < PauseItems.Num(); ++Index)
+	{
+		TSharedPtr<STextBlock> ItemBlock = SNew(STextBlock)
+			.Text(FText::FromString(PauseItems[Index]))
+			.ColorAndOpacity(FLinearColor::White)
+			.Justification(ETextJustify::Center);
+		PauseItemBlocks.Add(ItemBlock);
+		ContentBox->AddSlot()
+			.HAlign(HAlign_Center)
+			.Padding(0.0f, 4.0f)
+			[ ItemBlock.ToSharedRef() ];
+	}
+
 	SceneTextBlock = SNew(STextBlock)
 		.Text(FText::GetEmpty())
 		.ColorAndOpacity(FLinearColor::White)
@@ -733,26 +787,47 @@ int32 AStarterHUD::GetMenuSelectedIndex() const
 	return MenuSelectedIndex;
 }
 
+int32 AStarterHUD::GetPauseSelectedIndex() const
+{
+	return PauseSelectedIndex;
+}
+
 void AStarterHUD::NavigateMenu(int32 Direction)
 {
-	if (CurrentScreen != EStarterScreen::Menu)
+	int32 NumItems = 0;
+	if (CurrentScreen == EStarterScreen::Menu)
+	{
+		NumItems = GetMenuItems().Num();
+	}
+	else if (CurrentScreen == EStarterScreen::PauseScene)
+	{
+		NumItems = GetPauseMenuItems().Num();
+	}
+	else
 	{
 		return;
 	}
 
-	const int32 NumItems = GetMenuItems().Num();
 	if (NumItems <= 0)
 	{
 		return;
 	}
 
-	MenuSelectedIndex = (MenuSelectedIndex + Direction + NumItems) % NumItems;
+	int32& SelectedIndex = (CurrentScreen == EStarterScreen::Menu) ? MenuSelectedIndex : PauseSelectedIndex;
+	SelectedIndex = (SelectedIndex + Direction + NumItems) % NumItems;
 	RebuildScreen();
 }
 
 void AStarterHUD::SelectMenu()
 {
-	SelectMenuItem(MenuSelectedIndex);
+	if (CurrentScreen == EStarterScreen::Menu)
+	{
+		SelectMenuItem(MenuSelectedIndex);
+	}
+	else if (CurrentScreen == EStarterScreen::PauseScene)
+	{
+		SelectPauseMenuItem(PauseSelectedIndex);
+	}
 }
 
 void AStarterHUD::SelectMenuItem(int32 Index)
@@ -778,6 +853,19 @@ void AStarterHUD::SelectMenuItem(int32 Index)
 	RebuildScreen();
 }
 
+void AStarterHUD::SelectPauseMenuItem(int32 Index)
+{
+	const EStarterScreen Target = GetScreenForPauseMenuItem(Index);
+	if (Target == EStarterScreen::GameScene)
+	{
+		ResumeGame();
+	}
+	else if (Target == EStarterScreen::Menu)
+	{
+		ShowMenu();
+	}
+}
+
 void AStarterHUD::ShowMenu()
 {
 	CurrentScreen = EStarterScreen::Menu;
@@ -793,6 +881,30 @@ void AStarterHUD::RestartGame()
 
 	GenerateLevel();
 	RefreshFontSize();
+	CurrentScreen = EStarterScreen::GameScene;
+	RebuildScreen();
+}
+
+void AStarterHUD::PauseGame()
+{
+	if (CurrentScreen != EStarterScreen::GameScene)
+	{
+		return;
+	}
+
+	PauseStartTimeSeconds = static_cast<float>(FPlatformTime::Seconds());
+	CurrentScreen = EStarterScreen::PauseScene;
+	RebuildScreen();
+}
+
+void AStarterHUD::ResumeGame()
+{
+	if (CurrentScreen != EStarterScreen::PauseScene)
+	{
+		return;
+	}
+
+	LevelStartTimeSeconds = ResumeLevelTimer(LevelStartTimeSeconds, PauseStartTimeSeconds, static_cast<float>(FPlatformTime::Seconds()));
 	CurrentScreen = EStarterScreen::GameScene;
 	RebuildScreen();
 }
@@ -907,6 +1019,14 @@ void AStarterHUD::RefreshFontSize()
 		}
 	}
 
+	for (const TSharedPtr<STextBlock>& Block : PauseItemBlocks)
+	{
+		if (Block.IsValid())
+		{
+			Block->SetFont(Font);
+		}
+	}
+
 	if (SceneTextBlock.IsValid())
 	{
 		SceneTextBlock->SetFont(Font);
@@ -975,14 +1095,25 @@ void AStarterHUD::RefreshFontSize()
 void AStarterHUD::RebuildScreen()
 {
 	const TArray<FString>& MenuItems = GetMenuItems();
+	const TArray<FString>& PauseItems = GetPauseMenuItems();
 	const bool bInMenu = (CurrentScreen == EStarterScreen::Menu);
+	const bool bInPause = (CurrentScreen == EStarterScreen::PauseScene);
 	const bool bInGame = (CurrentScreen == EStarterScreen::GameScene);
 	const bool bInWin = (CurrentScreen == EStarterScreen::WinScene);
 	const bool bInTextScene = (CurrentScreen == EStarterScreen::SettingsScene) || (CurrentScreen == EStarterScreen::Help);
 
 	if (TitleTextBlock.IsValid())
 	{
-		TitleTextBlock->SetVisibility(bInMenu ? EVisibility::Visible : EVisibility::Collapsed);
+		const bool bShowTitle = bInMenu || bInPause;
+		TitleTextBlock->SetVisibility(bShowTitle ? EVisibility::Visible : EVisibility::Collapsed);
+		if (bInMenu)
+		{
+			TitleTextBlock->SetText(FText::FromString(GetMenuTitle()));
+		}
+		else if (bInPause)
+		{
+			TitleTextBlock->SetText(FText::FromString(GetPauseMenuTitle()));
+		}
 	}
 
 	for (int32 Index = 0; Index < MenuItemBlocks.Num(); ++Index)
@@ -1000,6 +1131,25 @@ void AStarterHUD::RebuildScreen()
 			const bool bSelected = (Index == MenuSelectedIndex);
 			const FString Prefix = bSelected ? TEXT("> ") : TEXT("  ");
 			Block->SetText(FText::FromString(Prefix + GetMenuLabel(Index)));
+			Block->SetColorAndOpacity(bSelected ? FLinearColor::Yellow : FLinearColor::White);
+		}
+	}
+
+	for (int32 Index = 0; Index < PauseItemBlocks.Num(); ++Index)
+	{
+		const TSharedPtr<STextBlock>& Block = PauseItemBlocks[Index];
+		if (!Block.IsValid())
+		{
+			continue;
+		}
+
+		Block->SetVisibility(bInPause ? EVisibility::Visible : EVisibility::Collapsed);
+
+		if (bInPause && Index < PauseItems.Num())
+		{
+			const bool bSelected = (Index == PauseSelectedIndex);
+			const FString Prefix = bSelected ? TEXT("> ") : TEXT("  ");
+			Block->SetText(FText::FromString(Prefix + PauseItems[Index]));
 			Block->SetColorAndOpacity(bSelected ? FLinearColor::Yellow : FLinearColor::White);
 		}
 	}

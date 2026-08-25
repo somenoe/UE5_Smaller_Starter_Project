@@ -8,9 +8,43 @@
 #include "GenericPlatform/GenericWindow.h"
 #include "Kismet/KismetSystemLibrary.h"
 
-FKey AStarterPlayerController::GetQuitKey()
+FKey AStarterPlayerController::GetBackKey()
 {
 	return EKeys::Escape;
+}
+
+FKey AStarterPlayerController::GetExitKey()
+{
+	return EKeys::Q;
+}
+
+const TArray<FKey>& AStarterPlayerController::GetExitModifierKeys()
+{
+	static const TArray<FKey> Keys = { EKeys::LeftControl, EKeys::RightControl };
+	return Keys;
+}
+
+bool AStarterPlayerController::IsExitChord(FKey Key, bool bModifierHeld)
+{
+	return Key == GetExitKey() && bModifierHeld;
+}
+
+EStarterBackAction AStarterPlayerController::GetBackAction(EStarterScreen Screen)
+{
+	switch (Screen)
+	{
+	case EStarterScreen::GameScene:
+		return EStarterBackAction::Pause;
+	case EStarterScreen::PauseScene:
+		return EStarterBackAction::Resume;
+	case EStarterScreen::SettingsScene:
+	case EStarterScreen::Help:
+	case EStarterScreen::WinScene:
+		return EStarterBackAction::MainMenu;
+	case EStarterScreen::Menu:
+	default:
+		return EStarterBackAction::None;
+	}
 }
 
 FKey AStarterPlayerController::GetToggleFullscreenKey()
@@ -59,7 +93,7 @@ FKey AStarterPlayerController::GetRestartKey()
 
 const TArray<FKey>& AStarterPlayerController::GetMenuShortcutKeys()
 {
-	static const TArray<FKey> Keys = { EKeys::E, EKeys::S, EKeys::H, EKeys::Q };
+	static const TArray<FKey> Keys = { EKeys::E, EKeys::S, EKeys::H };
 	return Keys;
 }
 
@@ -120,7 +154,8 @@ void AStarterPlayerController::SetupInputComponent()
 
 	if (InputComponent != nullptr)
 	{
-		InputComponent->BindKey(GetQuitKey(), IE_Pressed, this, &AStarterPlayerController::OnEscapePressed);
+		InputComponent->BindKey(GetBackKey(), IE_Pressed, this, &AStarterPlayerController::OnBackPressed);
+		InputComponent->BindKey(GetExitKey(), IE_Pressed, this, &AStarterPlayerController::OnExitPressed);
 		InputComponent->BindKey(GetToggleFullscreenKey(), IE_Pressed, this, &AStarterPlayerController::OnToggleFullscreenPressed);
 
 		for (const FKey& Key : GetZoomInKeys())
@@ -154,14 +189,34 @@ void AStarterPlayerController::SetupInputComponent()
 	}
 }
 
-void AStarterPlayerController::OnEscapePressed(FKey Key)
+void AStarterPlayerController::OnBackPressed(FKey Key)
 {
 	AStarterHUD* StarterHUD = Cast<AStarterHUD>(GetHUD());
-	if (StarterHUD != nullptr && StarterHUD->GetCurrentScreen() != EStarterScreen::Menu)
+	if (StarterHUD == nullptr)
 	{
-		StarterHUD->ShowMenu();
+		return;
 	}
-	else
+
+	switch (GetBackAction(StarterHUD->GetCurrentScreen()))
+	{
+	case EStarterBackAction::Pause:
+		StarterHUD->PauseGame();
+		break;
+	case EStarterBackAction::Resume:
+		StarterHUD->ResumeGame();
+		break;
+	case EStarterBackAction::MainMenu:
+		StarterHUD->ShowMenu();
+		break;
+	case EStarterBackAction::None:
+	default:
+		break;
+	}
+}
+
+void AStarterPlayerController::OnExitPressed(FKey Key)
+{
+	if (IsExitChord(Key, IsAnyKeyDown(GetExitModifierKeys())))
 	{
 		RequestQuit();
 	}
@@ -319,16 +374,19 @@ void AStarterPlayerController::ConfirmMenuSelection()
 		return;
 	}
 
-	if (StarterHUD->GetCurrentScreen() != EStarterScreen::Menu)
+	const EStarterScreen Screen = StarterHUD->GetCurrentScreen();
+	if (Screen == EStarterScreen::Menu)
 	{
-		return;
+		if (StarterHUD->GetMenuSelectedIndex() == AStarterHUD::GetExitMenuItemIndex())
+		{
+			RequestQuit();
+		}
+		else
+		{
+			StarterHUD->SelectMenu();
+		}
 	}
-
-	if (StarterHUD->GetMenuSelectedIndex() == AStarterHUD::GetExitMenuItemIndex())
-	{
-		RequestQuit();
-	}
-	else
+	else if (Screen == EStarterScreen::PauseScene)
 	{
 		StarterHUD->SelectMenu();
 	}

@@ -34,7 +34,7 @@ Run the full automation suite (builds `StarterEditor`, then runs `Automation Run
 
 Verify the results in `Saved\Logs\Starter.log`:
 
-- `rg -c "Result=\{Success\}" Saved\Logs\Starter.log` — expected test count (currently 36).
+- `rg -c "Result=\{Success\}" Saved\Logs\Starter.log` — expected test count (currently 39).
 - `rg -n "Result=\{Fail" Saved\Logs\Starter.log` — should return nothing.
 - `rg -n "EXIT CODE" Saved\Logs\Starter.log` — must end with `EXIT CODE: 0`.
 

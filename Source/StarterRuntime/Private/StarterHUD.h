@@ -22,6 +22,7 @@ enum class EStarterScreen : uint8
 	SettingsScene,
 	Help,
 	WinScene,
+	PauseScene,
 };
 
 UCLASS()
@@ -46,6 +47,12 @@ public:
 	static FString GetShortcutText(FKey Key);
 	static FString GetMenuLabel(int32 Index);
 	static FString GetRestartLabel();
+	static FString GetExitShortcutText();
+
+	static FString GetPauseMenuTitle();
+	static const TArray<FString>& GetPauseMenuItems();
+	static EStarterScreen GetScreenForPauseMenuItem(int32 Index);
+	static float ResumeLevelTimer(float LevelStartTimeSeconds, float PauseStartTimeSeconds, float ResumeTimeSeconds);
 
 	static FIntPoint GetGridSize();
 	static FIntPoint GetPlayerStartPosition();
@@ -90,11 +97,14 @@ public:
 
 	EStarterScreen GetCurrentScreen() const;
 	int32 GetMenuSelectedIndex() const;
+	int32 GetPauseSelectedIndex() const;
 	void NavigateMenu(int32 Direction);
 	void SelectMenu();
 	void SelectMenuItem(int32 Index);
 	void ShowMenu();
 	void RestartGame();
+	void PauseGame();
+	void ResumeGame();
 
 	void MovePlayer(const FIntPoint& Delta);
 	int32 GetScore() const;
@@ -107,6 +117,7 @@ private:
 	void RebuildScreen();
 	void RefreshGameScene();
 	void GenerateLevel();
+	void SelectPauseMenuItem(int32 Index);
 	FVector2D GetCurrentViewportSize() const;
 	float GetLayoutScale() const;
 
@@ -115,12 +126,14 @@ private:
 	FVector2D ViewportSize = FVector2D::ZeroVector;
 	EStarterScreen CurrentScreen = EStarterScreen::Menu;
 	int32 MenuSelectedIndex = 0;
+	int32 PauseSelectedIndex = 0;
 	FIntPoint PlayerPosition = FIntPoint::ZeroValue;
 	FIntPoint GoalPosition = FIntPoint::ZeroValue;
 	int32 Score = 0;
 	TArray<bool> WallGrid;
 	TArray<float> Leaderboard;
 	float LevelStartTimeSeconds = 0.0f;
+	float PauseStartTimeSeconds = 0.0f;
 	float LastCompletionTime = 0.0f;
 
 	TSharedPtr<STextBlock> TitleTextBlock;
@@ -132,4 +145,5 @@ private:
 	TSharedPtr<SOverlay> RootOverlay;
 	TSharedPtr<FSlateStyleSet> MapStyleSet;
 	TArray<TSharedPtr<STextBlock>> MenuItemBlocks;
+	TArray<TSharedPtr<STextBlock>> PauseItemBlocks;
 };

@@ -8,13 +8,27 @@
 #include "Math/IntPoint.h"
 #include "StarterPlayerController.generated.h"
 
+enum class EStarterScreen : uint8;
+
+enum class EStarterBackAction : uint8
+{
+	None,
+	Pause,
+	Resume,
+	MainMenu,
+};
+
 UCLASS()
 class STARTERRUNTIME_API AStarterPlayerController : public APlayerController
 {
 	GENERATED_BODY()
 
 public:
-	static FKey GetQuitKey();
+	static FKey GetBackKey();
+	static FKey GetExitKey();
+	static const TArray<FKey>& GetExitModifierKeys();
+	static bool IsExitChord(FKey Key, bool bModifierHeld);
+	static EStarterBackAction GetBackAction(EStarterScreen Screen);
 	static FKey GetToggleFullscreenKey();
 	static const TArray<FKey>& GetZoomInKeys();
 	static const TArray<FKey>& GetZoomOutKeys();
@@ -36,7 +50,8 @@ public:
 	virtual void SetupInputComponent() override;
 	virtual void PlayerTick(float DeltaTime) override;
 
-	void OnEscapePressed(FKey Key);
+	void OnBackPressed(FKey Key);
+	void OnExitPressed(FKey Key);
 	void OnToggleFullscreenPressed(FKey Key);
 	void OnZoomInPressed(FKey Key);
 	void OnZoomOutPressed(FKey Key);
