@@ -72,6 +72,33 @@ FKey AStarterPlayerController::GetMoveRightKey()
 	return EKeys::D;
 }
 
+float AStarterPlayerController::GetMoveInterval()
+{
+	return 0.12f;
+}
+
+FIntPoint AStarterPlayerController::ComputeMovementDirection(bool bUp, bool bDown, bool bLeft, bool bRight)
+{
+	FIntPoint Direction = FIntPoint::ZeroValue;
+	if (bUp)
+	{
+		Direction.Y -= 1;
+	}
+	if (bDown)
+	{
+		Direction.Y += 1;
+	}
+	if (bLeft)
+	{
+		Direction.X -= 1;
+	}
+	if (bRight)
+	{
+		Direction.X += 1;
+	}
+	return Direction;
+}
+
 void AStarterPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
@@ -102,15 +129,6 @@ void AStarterPlayerController::SetupInputComponent()
 		}
 
 		InputComponent->BindKey(GetMenuConfirmKey(), IE_Pressed, this, &AStarterPlayerController::OnMenuConfirmPressed);
-
-		InputComponent->BindKey(GetMoveUpKey(), IE_Pressed, this, &AStarterPlayerController::OnMoveUpPressed);
-		InputComponent->BindKey(GetMoveUpKey(), IE_Repeat, this, &AStarterPlayerController::OnMoveUpPressed);
-		InputComponent->BindKey(GetMoveDownKey(), IE_Pressed, this, &AStarterPlayerController::OnMoveDownPressed);
-		InputComponent->BindKey(GetMoveDownKey(), IE_Repeat, this, &AStarterPlayerController::OnMoveDownPressed);
-		InputComponent->BindKey(GetMoveLeftKey(), IE_Pressed, this, &AStarterPlayerController::OnMoveLeftPressed);
-		InputComponent->BindKey(GetMoveLeftKey(), IE_Repeat, this, &AStarterPlayerController::OnMoveLeftPressed);
-		InputComponent->BindKey(GetMoveRightKey(), IE_Pressed, this, &AStarterPlayerController::OnMoveRightPressed);
-		InputComponent->BindKey(GetMoveRightKey(), IE_Repeat, this, &AStarterPlayerController::OnMoveRightPressed);
 	}
 }
 
@@ -157,24 +175,49 @@ void AStarterPlayerController::OnMenuConfirmPressed(FKey Key)
 	ConfirmMenuSelection();
 }
 
-void AStarterPlayerController::OnMoveUpPressed(FKey Key)
+FIntPoint AStarterPlayerController::GetMovementDirection() const
 {
-	MovePlayer(FIntPoint(0, -1));
+	return ComputeMovementDirection(
+		IsInputKeyDown(GetMoveUpKey()),
+		IsInputKeyDown(GetMoveDownKey()),
+		IsInputKeyDown(GetMoveLeftKey()),
+		IsInputKeyDown(GetMoveRightKey()));
 }
 
-void AStarterPlayerController::OnMoveDownPressed(FKey Key)
+void AStarterPlayerController::PlayerTick(float DeltaTime)
 {
-	MovePlayer(FIntPoint(0, 1));
-}
+	Super::PlayerTick(DeltaTime);
 
-void AStarterPlayerController::OnMoveLeftPressed(FKey Key)
-{
-	MovePlayer(FIntPoint(-1, 0));
-}
+	AStarterHUD* StarterHUD = Cast<AStarterHUD>(GetHUD());
+	if (StarterHUD == nullptr || StarterHUD->GetCurrentScreen() != EStarterScreen::GameScene)
+	{
+		MoveAccumulator = 0.0f;
+		LastMoveDirection = FIntPoint::ZeroValue;
+		return;
+	}
 
-void AStarterPlayerController::OnMoveRightPressed(FKey Key)
-{
-	MovePlayer(FIntPoint(1, 0));
+	const FIntPoint Direction = GetMovementDirection();
+	if (Direction == FIntPoint::ZeroValue)
+	{
+		MoveAccumulator = 0.0f;
+		LastMoveDirection = FIntPoint::ZeroValue;
+		return;
+	}
+
+	if (Direction != LastMoveDirection)
+	{
+		LastMoveDirection = Direction;
+		MoveAccumulator = 0.0f;
+		MovePlayer(Direction);
+		return;
+	}
+
+	MoveAccumulator += DeltaTime;
+	while (MoveAccumulator >= GetMoveInterval())
+	{
+		MoveAccumulator -= GetMoveInterval();
+		MovePlayer(Direction);
+	}
 }
 
 void AStarterPlayerController::RequestQuit()

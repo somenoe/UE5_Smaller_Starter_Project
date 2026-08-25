@@ -28,8 +28,11 @@ public:
 	static FKey GetMoveDownKey();
 	static FKey GetMoveLeftKey();
 	static FKey GetMoveRightKey();
+	static float GetMoveInterval();
+	static FIntPoint ComputeMovementDirection(bool bUp, bool bDown, bool bLeft, bool bRight);
 
 	virtual void SetupInputComponent() override;
+	virtual void PlayerTick(float DeltaTime) override;
 
 	void OnEscapePressed(FKey Key);
 	void OnToggleFullscreenPressed(FKey Key);
@@ -38,10 +41,6 @@ public:
 	void OnMenuUpPressed(FKey Key);
 	void OnMenuDownPressed(FKey Key);
 	void OnMenuConfirmPressed(FKey Key);
-	void OnMoveUpPressed(FKey Key);
-	void OnMoveDownPressed(FKey Key);
-	void OnMoveLeftPressed(FKey Key);
-	void OnMoveRightPressed(FKey Key);
 
 	virtual void RequestQuit();
 	virtual void ToggleFullscreen();
@@ -49,4 +48,10 @@ public:
 	virtual void NavigateMenu(int32 Direction);
 	virtual void ConfirmMenuSelection();
 	virtual void MovePlayer(FIntPoint Delta);
+
+private:
+	FIntPoint GetMovementDirection() const;
+
+	float MoveAccumulator = 0.0f;
+	FIntPoint LastMoveDirection = FIntPoint::ZeroValue;
 };

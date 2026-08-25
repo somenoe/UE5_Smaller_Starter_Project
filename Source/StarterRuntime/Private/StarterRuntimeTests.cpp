@@ -251,23 +251,21 @@ bool FStarterMoveKeysTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMoveWiringTest,
-	"StarterRuntime.Game.MoveWiring",
+	"StarterRuntime.Game.MoveDirection",
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FStarterMoveWiringTest::RunTest(const FString& Parameters)
 {
-	AStarterTestPlayerController* PlayerController = NewObject<AStarterTestPlayerController>();
+	using PC = AStarterPlayerController;
 
-	PlayerController->OnMoveUpPressed(EKeys::W);
-	TestTrue(TEXT("W moves up"), PlayerController->MoveDeltaReceived == FIntPoint(0, -1));
-
-	PlayerController->OnMoveDownPressed(EKeys::S);
-	TestTrue(TEXT("S moves down"), PlayerController->MoveDeltaReceived == FIntPoint(0, 1));
-
-	PlayerController->OnMoveLeftPressed(EKeys::A);
-	TestTrue(TEXT("A moves left"), PlayerController->MoveDeltaReceived == FIntPoint(-1, 0));
-
-	PlayerController->OnMoveRightPressed(EKeys::D);
-	TestTrue(TEXT("D moves right"), PlayerController->MoveDeltaReceived == FIntPoint(1, 0));
+	TestTrue(TEXT("No keys = no movement"), PC::ComputeMovementDirection(false, false, false, false) == FIntPoint::ZeroValue);
+	TestTrue(TEXT("W moves up"), PC::ComputeMovementDirection(true, false, false, false) == FIntPoint(0, -1));
+	TestTrue(TEXT("S moves down"), PC::ComputeMovementDirection(false, true, false, false) == FIntPoint(0, 1));
+	TestTrue(TEXT("A moves left"), PC::ComputeMovementDirection(false, false, true, false) == FIntPoint(-1, 0));
+	TestTrue(TEXT("D moves right"), PC::ComputeMovementDirection(false, false, false, true) == FIntPoint(1, 0));
+	TestTrue(TEXT("W+A moves diagonally"), PC::ComputeMovementDirection(true, false, true, false) == FIntPoint(-1, -1));
+	TestTrue(TEXT("A+D cancels on X"), PC::ComputeMovementDirection(false, false, true, true) == FIntPoint::ZeroValue);
+	TestTrue(TEXT("W+S cancels on Y"), PC::ComputeMovementDirection(true, true, false, false) == FIntPoint::ZeroValue);
+	TestTrue(TEXT("Move interval positive"), PC::GetMoveInterval() > 0.0f);
 
 	return true;
 }
