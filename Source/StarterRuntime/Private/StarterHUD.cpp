@@ -17,7 +17,7 @@
 
 FString AStarterHUD::GetHintText()
 {
-	return TEXT("hello!\n\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom");
+	return TEXT("hello!\n\nwasd - move\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom");
 }
 
 float AStarterHUD::GetHintFontSize(const FVector2D& ViewportSize, float ZoomScale)
@@ -87,6 +87,80 @@ FString AStarterHUD::GetScreenText(EStarterScreen Screen)
 	}
 }
 
+FIntPoint AStarterHUD::GetGridSize()
+{
+	return FIntPoint(20, 12);
+}
+
+FIntPoint AStarterHUD::GetPlayerStartPosition()
+{
+	const FIntPoint GridSize = GetGridSize();
+	return FIntPoint(GridSize.X / 2, GridSize.Y / 2);
+}
+
+FIntPoint AStarterHUD::ClampToGrid(const FIntPoint& Position)
+{
+	const FIntPoint GridSize = GetGridSize();
+	return FIntPoint(
+		FMath::Clamp(Position.X, 0, GridSize.X - 1),
+		FMath::Clamp(Position.Y, 0, GridSize.Y - 1));
+}
+
+FIntPoint AStarterHUD::GetRandomGoalPosition(const FIntPoint& Excluded)
+{
+	const FIntPoint GridSize = GetGridSize();
+	FIntPoint Result = Excluded;
+	while (Result == Excluded)
+	{
+		Result = FIntPoint(FMath::RandRange(0, GridSize.X - 1), FMath::RandRange(0, GridSize.Y - 1));
+	}
+	return Result;
+}
+
+FString AStarterHUD::RenderGameScene(const FIntPoint& Player, const FIntPoint& Goal)
+{
+	const FIntPoint GridSize = GetGridSize();
+	FString Scene;
+	Scene.Reserve((GridSize.X + 1) * GridSize.Y);
+
+	for (int32 Y = 0; Y < GridSize.Y; ++Y)
+	{
+		for (int32 X = 0; X < GridSize.X; ++X)
+		{
+			const FIntPoint Cell(X, Y);
+			if (Cell == Player)
+			{
+				Scene.AppendChar(TEXT('o'));
+			}
+			else if (Cell == Goal)
+			{
+				Scene.AppendChar(TEXT('x'));
+			}
+			else
+			{
+				Scene.AppendChar(TEXT('.'));
+			}
+		}
+
+		if (Y < GridSize.Y - 1)
+		{
+			Scene.AppendChar(TEXT('\n'));
+		}
+	}
+
+	return Scene;
+}
+
+int32 AStarterHUD::GetScoreIncrement()
+{
+	return 1;
+}
+
+FString AStarterHUD::GetScoreText(int32 Score)
+{
+	return FString::Printf(TEXT("Score: %d"), Score);
+}
+
 void AStarterHUD::BeginPlay()
 {
 	Super::BeginPlay();
@@ -117,6 +191,10 @@ void AStarterHUD::BeginPlay()
 	}
 
 	BaseFontSize = GetHintFontSize(ReferenceSize, 1.0f);
+
+	PlayerPosition = GetPlayerStartPosition();
+	GoalPosition = GetRandomGoalPosition(PlayerPosition);
+	Score = 0;
 
 	const TArray<FString>& MenuItems = GetMenuItems();
 
@@ -154,12 +232,34 @@ void AStarterHUD::BeginPlay()
 		.Padding(0.0f, 16.0f)
 		[ SceneTextBlock.ToSharedRef() ];
 
+	GameGridTextBlock = SNew(STextBlock)
+		.Text(FText::GetEmpty())
+		.ColorAndOpacity(FLinearColor::White)
+		.Justification(ETextJustify::Center);
+
+	ScoreTextBlock = SNew(STextBlock)
+		.Text(FText::FromString(GetScoreText(Score)))
+		.ColorAndOpacity(FLinearColor::White);
+
 	TSharedRef<SOverlay> Overlay = SNew(SOverlay);
 	Overlay->AddSlot()
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Center)
 		[
 			ContentBox
+		];
+	Overlay->AddSlot()
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			GameGridTextBlock.ToSharedRef()
+		];
+	Overlay->AddSlot()
+		.HAlign(HAlign_Right)
+		.VAlign(VAlign_Top)
+		.Padding(24.0f)
+		[
+			ScoreTextBlock.ToSharedRef()
 		];
 
 	GEngine->GameViewport->AddViewportWidgetContent(Overlay);
@@ -191,6 +291,11 @@ int32 AStarterHUD::GetMenuSelectedIndex() const
 
 void AStarterHUD::NavigateMenu(int32 Direction)
 {
+	if (CurrentScreen != EStarterScreen::Menu)
+	{
+		return;
+	}
+
 	const int32 NumItems = GetMenuItems().Num();
 	if (NumItems <= 0)
 	{
@@ -211,6 +316,39 @@ void AStarterHUD::ShowMenu()
 {
 	CurrentScreen = EStarterScreen::Menu;
 	RebuildScreen();
+}
+
+void AStarterHUD::MovePlayer(const FIntPoint& Delta)
+{
+	if (CurrentScreen != EStarterScreen::GameScene)
+	{
+		return;
+	}
+
+	PlayerPosition = ClampToGrid(PlayerPosition + Delta);
+
+	if (PlayerPosition == GoalPosition)
+	{
+		Score += GetScoreIncrement();
+		GoalPosition = GetRandomGoalPosition(PlayerPosition);
+	}
+
+	RefreshGameScene();
+}
+
+int32 AStarterHUD::GetScore() const
+{
+	return Score;
+}
+
+FIntPoint AStarterHUD::GetPlayerPosition() const
+{
+	return PlayerPosition;
+}
+
+FIntPoint AStarterHUD::GetGoalPosition() const
+{
+	return GoalPosition;
 }
 
 void AStarterHUD::RefreshFontSize()
@@ -235,12 +373,28 @@ void AStarterHUD::RefreshFontSize()
 	{
 		SceneTextBlock->SetFont(Font);
 	}
+
+	if (ScoreTextBlock.IsValid())
+	{
+		ScoreTextBlock->SetFont(Font);
+	}
+
+	FSlateFontInfo MonospacedFont = Font;
+	MonospacedFont.bForceMonospaced = true;
+	MonospacedFont.MonospacedWidth = 0.6f;
+
+	if (GameGridTextBlock.IsValid())
+	{
+		GameGridTextBlock->SetFont(MonospacedFont);
+	}
 }
 
 void AStarterHUD::RebuildScreen()
 {
 	const TArray<FString>& MenuItems = GetMenuItems();
 	const bool bInMenu = (CurrentScreen == EStarterScreen::Menu);
+	const bool bInGame = (CurrentScreen == EStarterScreen::GameScene);
+	const bool bInTextScene = !bInMenu && !bInGame;
 
 	if (TitleTextBlock.IsValid())
 	{
@@ -268,10 +422,38 @@ void AStarterHUD::RebuildScreen()
 
 	if (SceneTextBlock.IsValid())
 	{
-		SceneTextBlock->SetVisibility(bInMenu ? EVisibility::Collapsed : EVisibility::Visible);
-		if (!bInMenu)
+		SceneTextBlock->SetVisibility(bInTextScene ? EVisibility::Visible : EVisibility::Collapsed);
+		if (bInTextScene)
 		{
 			SceneTextBlock->SetText(FText::FromString(GetScreenText(CurrentScreen)));
 		}
+	}
+
+	if (GameGridTextBlock.IsValid())
+	{
+		GameGridTextBlock->SetVisibility(bInGame ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+
+	if (ScoreTextBlock.IsValid())
+	{
+		ScoreTextBlock->SetVisibility(bInGame ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+
+	if (bInGame)
+	{
+		RefreshGameScene();
+	}
+}
+
+void AStarterHUD::RefreshGameScene()
+{
+	if (GameGridTextBlock.IsValid())
+	{
+		GameGridTextBlock->SetText(FText::FromString(RenderGameScene(PlayerPosition, GoalPosition)));
+	}
+
+	if (ScoreTextBlock.IsValid())
+	{
+		ScoreTextBlock->SetText(FText::FromString(GetScoreText(Score)));
 	}
 }

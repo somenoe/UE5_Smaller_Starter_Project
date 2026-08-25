@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Math/IntPoint.h"
 #include "StarterPlayerController.generated.h"
 
 UCLASS()
@@ -23,6 +24,11 @@ public:
 	static const TArray<FKey>& GetMenuDownKeys();
 	static FKey GetMenuConfirmKey();
 
+	static FKey GetMoveUpKey();
+	static FKey GetMoveDownKey();
+	static FKey GetMoveLeftKey();
+	static FKey GetMoveRightKey();
+
 	virtual void SetupInputComponent() override;
 
 	void OnEscapePressed(FKey Key);
@@ -32,10 +38,15 @@ public:
 	void OnMenuUpPressed(FKey Key);
 	void OnMenuDownPressed(FKey Key);
 	void OnMenuConfirmPressed(FKey Key);
+	void OnMoveUpPressed(FKey Key);
+	void OnMoveDownPressed(FKey Key);
+	void OnMoveLeftPressed(FKey Key);
+	void OnMoveRightPressed(FKey Key);
 
 	virtual void RequestQuit();
 	virtual void ToggleFullscreen();
 	virtual void AdjustZoom(float ZoomDelta);
 	virtual void NavigateMenu(int32 Direction);
 	virtual void ConfirmMenuSelection();
+	virtual void MovePlayer(FIntPoint Delta);
 };

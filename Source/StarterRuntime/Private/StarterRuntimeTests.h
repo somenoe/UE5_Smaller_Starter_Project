@@ -17,6 +17,7 @@ public:
 	float ZoomDeltaReceived = 0.0f;
 	int32 MenuDirectionReceived = 0;
 	bool bConfirmMenuRequested = false;
+	FIntPoint MoveDeltaReceived = FIntPoint::ZeroValue;
 
 	virtual void RequestQuit() override
 	{
@@ -41,5 +42,10 @@ public:
 	virtual void ConfirmMenuSelection() override
 	{
 		bConfirmMenuRequested = true;
+	}
+
+	virtual void MovePlayer(FIntPoint Delta) override
+	{
+		MoveDeltaReceived = Delta;
 	}
 };

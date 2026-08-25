@@ -16,7 +16,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterHintTextTest,
 bool FStarterHintTextTest::RunTest(const FString& Parameters)
 {
 	const FString Hint = AStarterHUD::GetHintText();
-	TestEqual(TEXT("Hint text matches"), Hint, FString(TEXT("hello!\n\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom")));
+	TestEqual(TEXT("Hint text matches"), Hint, FString(TEXT("hello!\n\nwasd - move\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom")));
+	TestTrue(TEXT("Hint mentions movement keys"), Hint.Contains(TEXT("wasd")));
 	TestTrue(TEXT("Hint mentions navigation keys"), Hint.Contains(TEXT("navigate")));
 	TestTrue(TEXT("Hint mentions select key"), Hint.Contains(TEXT("enter")));
 	TestTrue(TEXT("Hint mentions exit key"), Hint.Contains(TEXT("esc")));
@@ -211,9 +212,7 @@ bool FStarterMenuKeysTest::RunTest(const FString& Parameters)
 	const TArray<FKey>& DownKeys = AStarterPlayerController::GetMenuDownKeys();
 
 	TestTrue(TEXT("Up includes arrow up"), UpKeys.Contains(EKeys::Up));
-	TestTrue(TEXT("Up includes W"), UpKeys.Contains(EKeys::W));
 	TestTrue(TEXT("Down includes arrow down"), DownKeys.Contains(EKeys::Down));
-	TestTrue(TEXT("Down includes S"), DownKeys.Contains(EKeys::S));
 	TestTrue(TEXT("Confirm key is Enter"), AStarterPlayerController::GetMenuConfirmKey() == EKeys::Enter);
 
 	return true;
@@ -234,6 +233,97 @@ bool FStarterMenuWiringTest::RunTest(const FString& Parameters)
 
 	PlayerController->OnMenuConfirmPressed(EKeys::Enter);
 	TestTrue(TEXT("Confirm requests selection"), PlayerController->bConfirmMenuRequested);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMoveKeysTest,
+	"StarterRuntime.Game.MoveKeys",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterMoveKeysTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Move up key is W"), AStarterPlayerController::GetMoveUpKey() == EKeys::W);
+	TestTrue(TEXT("Move down key is S"), AStarterPlayerController::GetMoveDownKey() == EKeys::S);
+	TestTrue(TEXT("Move left key is A"), AStarterPlayerController::GetMoveLeftKey() == EKeys::A);
+	TestTrue(TEXT("Move right key is D"), AStarterPlayerController::GetMoveRightKey() == EKeys::D);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMoveWiringTest,
+	"StarterRuntime.Game.MoveWiring",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterMoveWiringTest::RunTest(const FString& Parameters)
+{
+	AStarterTestPlayerController* PlayerController = NewObject<AStarterTestPlayerController>();
+
+	PlayerController->OnMoveUpPressed(EKeys::W);
+	TestTrue(TEXT("W moves up"), PlayerController->MoveDeltaReceived == FIntPoint(0, -1));
+
+	PlayerController->OnMoveDownPressed(EKeys::S);
+	TestTrue(TEXT("S moves down"), PlayerController->MoveDeltaReceived == FIntPoint(0, 1));
+
+	PlayerController->OnMoveLeftPressed(EKeys::A);
+	TestTrue(TEXT("A moves left"), PlayerController->MoveDeltaReceived == FIntPoint(-1, 0));
+
+	PlayerController->OnMoveRightPressed(EKeys::D);
+	TestTrue(TEXT("D moves right"), PlayerController->MoveDeltaReceived == FIntPoint(1, 0));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterGridTest,
+	"StarterRuntime.Game.Grid",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterGridTest::RunTest(const FString& Parameters)
+{
+	const FIntPoint GridSize = AStarterHUD::GetGridSize();
+	TestTrue(TEXT("Grid width positive"), GridSize.X > 1);
+	TestTrue(TEXT("Grid height positive"), GridSize.Y > 1);
+
+	const FIntPoint Start = AStarterHUD::GetPlayerStartPosition();
+	TestTrue(TEXT("Player start within grid"), Start.X >= 0 && Start.X < GridSize.X && Start.Y >= 0 && Start.Y < GridSize.Y);
+
+	const FIntPoint Clamped = AStarterHUD::ClampToGrid(FIntPoint(-5, GridSize.Y + 10));
+	TestTrue(TEXT("Clamp lower X"), Clamped.X == 0);
+	TestTrue(TEXT("Clamp upper Y"), Clamped.Y == GridSize.Y - 1);
+
+	const FIntPoint Excluded(3, 3);
+	for (int32 Index = 0; Index < 10; ++Index)
+	{
+		const FIntPoint Goal = AStarterHUD::GetRandomGoalPosition(Excluded);
+		TestTrue(TEXT("Goal within grid"), Goal.X >= 0 && Goal.X < GridSize.X && Goal.Y >= 0 && Goal.Y < GridSize.Y);
+		TestTrue(TEXT("Goal avoids player"), Goal != Excluded);
+	}
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterRenderGameSceneTest,
+	"StarterRuntime.Game.RenderScene",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterRenderGameSceneTest::RunTest(const FString& Parameters)
+{
+	const FIntPoint GridSize = AStarterHUD::GetGridSize();
+	const FIntPoint Player(2, 1);
+	const FIntPoint Goal(4, 3);
+	const FString Scene = AStarterHUD::RenderGameScene(Player, Goal);
+	const int32 Stride = GridSize.X + 1;
+
+	TestTrue(TEXT("Player rendered as o"), Scene[Player.Y * Stride + Player.X] == TEXT('o'));
+	TestTrue(TEXT("Goal rendered as x"), Scene[Goal.Y * Stride + Goal.X] == TEXT('x'));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterScoreTest,
+	"StarterRuntime.Game.Score",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterScoreTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Score starts at zero text"), AStarterHUD::GetScoreText(0), FString(TEXT("Score: 0")));
+	TestEqual(TEXT("Score increments text"), AStarterHUD::GetScoreText(3), FString(TEXT("Score: 3")));
+	TestTrue(TEXT("Score increment is one"), AStarterHUD::GetScoreIncrement() == 1);
 
 	return true;
 }

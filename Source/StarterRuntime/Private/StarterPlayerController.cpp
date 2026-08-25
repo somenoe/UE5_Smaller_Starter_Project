@@ -37,19 +37,39 @@ float AStarterPlayerController::GetZoomStep()
 
 const TArray<FKey>& AStarterPlayerController::GetMenuUpKeys()
 {
-	static const TArray<FKey> Keys = { EKeys::Up, EKeys::W };
+	static const TArray<FKey> Keys = { EKeys::Up };
 	return Keys;
 }
 
 const TArray<FKey>& AStarterPlayerController::GetMenuDownKeys()
 {
-	static const TArray<FKey> Keys = { EKeys::Down, EKeys::S };
+	static const TArray<FKey> Keys = { EKeys::Down };
 	return Keys;
 }
 
 FKey AStarterPlayerController::GetMenuConfirmKey()
 {
 	return EKeys::Enter;
+}
+
+FKey AStarterPlayerController::GetMoveUpKey()
+{
+	return EKeys::W;
+}
+
+FKey AStarterPlayerController::GetMoveDownKey()
+{
+	return EKeys::S;
+}
+
+FKey AStarterPlayerController::GetMoveLeftKey()
+{
+	return EKeys::A;
+}
+
+FKey AStarterPlayerController::GetMoveRightKey()
+{
+	return EKeys::D;
 }
 
 void AStarterPlayerController::SetupInputComponent()
@@ -82,6 +102,15 @@ void AStarterPlayerController::SetupInputComponent()
 		}
 
 		InputComponent->BindKey(GetMenuConfirmKey(), IE_Pressed, this, &AStarterPlayerController::OnMenuConfirmPressed);
+
+		InputComponent->BindKey(GetMoveUpKey(), IE_Pressed, this, &AStarterPlayerController::OnMoveUpPressed);
+		InputComponent->BindKey(GetMoveUpKey(), IE_Repeat, this, &AStarterPlayerController::OnMoveUpPressed);
+		InputComponent->BindKey(GetMoveDownKey(), IE_Pressed, this, &AStarterPlayerController::OnMoveDownPressed);
+		InputComponent->BindKey(GetMoveDownKey(), IE_Repeat, this, &AStarterPlayerController::OnMoveDownPressed);
+		InputComponent->BindKey(GetMoveLeftKey(), IE_Pressed, this, &AStarterPlayerController::OnMoveLeftPressed);
+		InputComponent->BindKey(GetMoveLeftKey(), IE_Repeat, this, &AStarterPlayerController::OnMoveLeftPressed);
+		InputComponent->BindKey(GetMoveRightKey(), IE_Pressed, this, &AStarterPlayerController::OnMoveRightPressed);
+		InputComponent->BindKey(GetMoveRightKey(), IE_Repeat, this, &AStarterPlayerController::OnMoveRightPressed);
 	}
 }
 
@@ -126,6 +155,26 @@ void AStarterPlayerController::OnMenuDownPressed(FKey Key)
 void AStarterPlayerController::OnMenuConfirmPressed(FKey Key)
 {
 	ConfirmMenuSelection();
+}
+
+void AStarterPlayerController::OnMoveUpPressed(FKey Key)
+{
+	MovePlayer(FIntPoint(0, -1));
+}
+
+void AStarterPlayerController::OnMoveDownPressed(FKey Key)
+{
+	MovePlayer(FIntPoint(0, 1));
+}
+
+void AStarterPlayerController::OnMoveLeftPressed(FKey Key)
+{
+	MovePlayer(FIntPoint(-1, 0));
+}
+
+void AStarterPlayerController::OnMoveRightPressed(FKey Key)
+{
+	MovePlayer(FIntPoint(1, 0));
 }
 
 void AStarterPlayerController::RequestQuit()
@@ -189,5 +238,14 @@ void AStarterPlayerController::ConfirmMenuSelection()
 	else
 	{
 		StarterHUD->SelectMenu();
+	}
+}
+
+void AStarterPlayerController::MovePlayer(FIntPoint Delta)
+{
+	AStarterHUD* StarterHUD = Cast<AStarterHUD>(GetHUD());
+	if (StarterHUD != nullptr)
+	{
+		StarterHUD->MovePlayer(Delta);
 	}
 }
