@@ -52,6 +52,17 @@ FKey AStarterPlayerController::GetMenuConfirmKey()
 	return EKeys::Enter;
 }
 
+FKey AStarterPlayerController::GetRestartKey()
+{
+	return EKeys::R;
+}
+
+const TArray<FKey>& AStarterPlayerController::GetMenuShortcutKeys()
+{
+	static const TArray<FKey> Keys = { EKeys::E, EKeys::S, EKeys::H, EKeys::Q };
+	return Keys;
+}
+
 const TArray<FKey>& AStarterPlayerController::GetMoveUpKeys()
 {
 	static const TArray<FKey> Keys = { EKeys::W, EKeys::Up };
@@ -133,6 +144,13 @@ void AStarterPlayerController::SetupInputComponent()
 		}
 
 		InputComponent->BindKey(GetMenuConfirmKey(), IE_Pressed, this, &AStarterPlayerController::OnMenuConfirmPressed);
+
+		InputComponent->BindKey(GetRestartKey(), IE_Pressed, this, &AStarterPlayerController::OnRestartPressed);
+
+		for (const FKey& Key : GetMenuShortcutKeys())
+		{
+			InputComponent->BindKey(Key, IE_Pressed, this, &AStarterPlayerController::OnMenuShortcutPressed);
+		}
 	}
 }
 
@@ -177,6 +195,22 @@ void AStarterPlayerController::OnMenuDownPressed(FKey Key)
 void AStarterPlayerController::OnMenuConfirmPressed(FKey Key)
 {
 	ConfirmMenuSelection();
+}
+
+void AStarterPlayerController::OnRestartPressed(FKey Key)
+{
+	RestartGame();
+}
+
+void AStarterPlayerController::OnMenuShortcutPressed(FKey Key)
+{
+	const int32 Index = GetMenuShortcutKeys().IndexOfByKey(Key);
+	if (Index == INDEX_NONE)
+	{
+		return;
+	}
+
+	SelectMenuItem(Index);
 }
 
 FIntPoint AStarterPlayerController::GetMovementDirection() const
@@ -297,6 +331,24 @@ void AStarterPlayerController::ConfirmMenuSelection()
 	else
 	{
 		StarterHUD->SelectMenu();
+	}
+}
+
+void AStarterPlayerController::RestartGame()
+{
+	AStarterHUD* StarterHUD = Cast<AStarterHUD>(GetHUD());
+	if (StarterHUD != nullptr)
+	{
+		StarterHUD->RestartGame();
+	}
+}
+
+void AStarterPlayerController::SelectMenuItem(int32 Index)
+{
+	AStarterHUD* StarterHUD = Cast<AStarterHUD>(GetHUD());
+	if (StarterHUD != nullptr)
+	{
+		StarterHUD->SelectMenuItem(Index);
 	}
 }
 

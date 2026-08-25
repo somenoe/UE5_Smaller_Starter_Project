@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "InputCoreTypes.h"
 #include "Math/Color.h"
 #include "Math/IntPoint.h"
 #include "Math/Vector2D.h"
@@ -42,6 +43,9 @@ public:
 	static int32 GetExitMenuItemIndex();
 	static EStarterScreen GetScreenForMenuItem(int32 Index);
 	static FString GetScreenText(EStarterScreen Screen);
+	static FString GetShortcutText(FKey Key);
+	static FString GetMenuLabel(int32 Index);
+	static FString GetRestartLabel();
 
 	static FIntPoint GetGridSize();
 	static FIntPoint GetPlayerStartPosition();
@@ -61,6 +65,7 @@ public:
 	static void AddLeaderboardTime(TArray<float>& Leaderboard, float TimeSeconds);
 	static FString FormatTime(float Seconds);
 	static FString GetWinText(float CompletionTime);
+	static FString GetWinSceneInfoText(float CompletionTime);
 	static FString GetLeaderboardText(const TArray<float>& Leaderboard);
 
 	static int32 GetWinSceneLineCount();
@@ -87,7 +92,9 @@ public:
 	int32 GetMenuSelectedIndex() const;
 	void NavigateMenu(int32 Direction);
 	void SelectMenu();
+	void SelectMenuItem(int32 Index);
 	void ShowMenu();
+	void RestartGame();
 
 	void MovePlayer(const FIntPoint& Delta);
 	int32 GetScore() const;

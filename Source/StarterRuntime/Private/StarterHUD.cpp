@@ -2,6 +2,8 @@
 
 #include "StarterHUD.h"
 
+#include "StarterPlayerController.h"
+
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Framework/Text/TextLayout.h"
@@ -65,6 +67,33 @@ const TArray<FString>& AStarterHUD::GetMenuItems()
 int32 AStarterHUD::GetExitMenuItemIndex()
 {
 	return GetMenuItems().Num() - 1;
+}
+
+FString AStarterHUD::GetShortcutText(FKey Key)
+{
+	return FString::Printf(TEXT("[%s]"), *Key.ToString().ToLower());
+}
+
+FString AStarterHUD::GetMenuLabel(int32 Index)
+{
+	const TArray<FString>& Items = GetMenuItems();
+	if (!Items.IsValidIndex(Index))
+	{
+		return TEXT("");
+	}
+
+	const TArray<FKey>& ShortcutKeys = AStarterPlayerController::GetMenuShortcutKeys();
+	if (ShortcutKeys.IsValidIndex(Index))
+	{
+		return Items[Index] + TEXT(" ") + GetShortcutText(ShortcutKeys[Index]);
+	}
+
+	return Items[Index];
+}
+
+FString AStarterHUD::GetRestartLabel()
+{
+	return TEXT("Restart ") + GetShortcutText(AStarterPlayerController::GetRestartKey());
 }
 
 EStarterScreen AStarterHUD::GetScreenForMenuItem(int32 Index)
@@ -285,6 +314,11 @@ FString AStarterHUD::FormatTime(float Seconds)
 FString AStarterHUD::GetWinText(float CompletionTime)
 {
 	return FString::Printf(TEXT("You Win!\n\nTime: %s"), *FormatTime(CompletionTime));
+}
+
+FString AStarterHUD::GetWinSceneInfoText(float CompletionTime)
+{
+	return GetWinText(CompletionTime) + TEXT("\n\n") + GetRestartLabel();
 }
 
 FString AStarterHUD::GetLeaderboardText(const TArray<float>& Leaderboard)
@@ -718,7 +752,24 @@ void AStarterHUD::NavigateMenu(int32 Direction)
 
 void AStarterHUD::SelectMenu()
 {
-	CurrentScreen = GetScreenForMenuItem(MenuSelectedIndex);
+	SelectMenuItem(MenuSelectedIndex);
+}
+
+void AStarterHUD::SelectMenuItem(int32 Index)
+{
+	if (CurrentScreen != EStarterScreen::Menu)
+	{
+		return;
+	}
+
+	const TArray<FString>& Items = GetMenuItems();
+	if (!Items.IsValidIndex(Index))
+	{
+		return;
+	}
+
+	MenuSelectedIndex = Index;
+	CurrentScreen = GetScreenForMenuItem(Index);
 	if (CurrentScreen == EStarterScreen::GameScene)
 	{
 		GenerateLevel();
@@ -730,6 +781,19 @@ void AStarterHUD::SelectMenu()
 void AStarterHUD::ShowMenu()
 {
 	CurrentScreen = EStarterScreen::Menu;
+	RebuildScreen();
+}
+
+void AStarterHUD::RestartGame()
+{
+	if (CurrentScreen != EStarterScreen::WinScene)
+	{
+		return;
+	}
+
+	GenerateLevel();
+	RefreshFontSize();
+	CurrentScreen = EStarterScreen::GameScene;
 	RebuildScreen();
 }
 
@@ -935,7 +999,7 @@ void AStarterHUD::RebuildScreen()
 		{
 			const bool bSelected = (Index == MenuSelectedIndex);
 			const FString Prefix = bSelected ? TEXT("> ") : TEXT("  ");
-			Block->SetText(FText::FromString(Prefix + MenuItems[Index]));
+			Block->SetText(FText::FromString(Prefix + GetMenuLabel(Index)));
 			Block->SetColorAndOpacity(bSelected ? FLinearColor::Yellow : FLinearColor::White);
 		}
 	}
@@ -954,7 +1018,7 @@ void AStarterHUD::RebuildScreen()
 		WinInfoTextBlock->SetVisibility(bInWin ? EVisibility::Visible : EVisibility::Collapsed);
 		if (bInWin)
 		{
-			WinInfoTextBlock->SetText(FText::FromString(GetWinText(LastCompletionTime)));
+			WinInfoTextBlock->SetText(FText::FromString(GetWinSceneInfoText(LastCompletionTime)));
 		}
 	}
 

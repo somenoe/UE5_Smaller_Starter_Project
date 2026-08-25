@@ -237,6 +237,79 @@ bool FStarterMenuWiringTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterRestartKeyTest,
+	"StarterRuntime.Input.RestartKey",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterRestartKeyTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Restart key is R"), AStarterPlayerController::GetRestartKey() == EKeys::R);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterRestartWiringTest,
+	"StarterRuntime.Input.RestartWiring",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterRestartWiringTest::RunTest(const FString& Parameters)
+{
+	AStarterTestPlayerController* PlayerController = NewObject<AStarterTestPlayerController>();
+	PlayerController->OnRestartPressed(EKeys::R);
+	TestTrue(TEXT("R requests restart"), PlayerController->bRestartRequested);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMenuShortcutKeysTest,
+	"StarterRuntime.Menu.ShortcutKeys",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterMenuShortcutKeysTest::RunTest(const FString& Parameters)
+{
+	const TArray<FKey>& ShortcutKeys = AStarterPlayerController::GetMenuShortcutKeys();
+
+	TestTrue(TEXT("One shortcut per menu item"), ShortcutKeys.Num() == AStarterHUD::GetMenuItems().Num());
+	TestTrue(TEXT("Enter Game shortcut is E"), ShortcutKeys[0] == EKeys::E);
+	TestTrue(TEXT("Settings shortcut is S"), ShortcutKeys[1] == EKeys::S);
+	TestTrue(TEXT("Hints/Help shortcut is H"), ShortcutKeys[2] == EKeys::H);
+	TestTrue(TEXT("Exit shortcut is Q"), ShortcutKeys[3] == EKeys::Q);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMenuShortcutLabelsTest,
+	"StarterRuntime.Menu.ShortcutLabels",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterMenuShortcutLabelsTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Shortcut text is bracketed and lowercased"), AStarterHUD::GetShortcutText(EKeys::E), FString(TEXT("[e]")));
+	TestEqual(TEXT("Restart label shows its shortcut"), AStarterHUD::GetRestartLabel(), FString(TEXT("Restart [r]")));
+
+	TestTrue(TEXT("Enter Game label shows shortcut"), AStarterHUD::GetMenuLabel(0).Contains(TEXT("[e]")));
+	TestTrue(TEXT("Settings label shows shortcut"), AStarterHUD::GetMenuLabel(1).Contains(TEXT("[s]")));
+	TestTrue(TEXT("Hints/Help label shows shortcut"), AStarterHUD::GetMenuLabel(2).Contains(TEXT("[h]")));
+	TestTrue(TEXT("Exit label shows shortcut"), AStarterHUD::GetMenuLabel(3).Contains(TEXT("[q]")));
+
+	TestEqual(TEXT("Out of range label is empty"), AStarterHUD::GetMenuLabel(99), FString(TEXT("")));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMenuShortcutWiringTest,
+	"StarterRuntime.Menu.ShortcutWiring",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterMenuShortcutWiringTest::RunTest(const FString& Parameters)
+{
+	AStarterTestPlayerController* PlayerController = NewObject<AStarterTestPlayerController>();
+
+	PlayerController->OnMenuShortcutPressed(EKeys::E);
+	TestTrue(TEXT("E selects Enter Game"), PlayerController->SelectedMenuItemIndex == 0);
+
+	PlayerController->OnMenuShortcutPressed(EKeys::Q);
+	TestTrue(TEXT("Q selects Exit"), PlayerController->SelectedMenuItemIndex == 3);
+
+	PlayerController->OnMenuShortcutPressed(EKeys::Z);
+	TestTrue(TEXT("Unmapped key selects nothing"), PlayerController->SelectedMenuItemIndex == 3);
+
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMoveKeysTest,
 	"StarterRuntime.Game.MoveKeys",
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -430,6 +503,20 @@ bool FStarterLeaderboardTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("Time formatted with two decimals"), AStarterHUD::FormatTime(12.5f), FString(TEXT("12.50s")));
 	TestTrue(TEXT("Win text announces victory"), AStarterHUD::GetWinText(7.25f).Contains(TEXT("You Win")));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterWinSceneRestartTextTest,
+	"StarterRuntime.Game.WinSceneRestart",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterWinSceneRestartTextTest::RunTest(const FString& Parameters)
+{
+	const FString InfoText = AStarterHUD::GetWinSceneInfoText(7.25f);
+
+	TestTrue(TEXT("Win scene info announces victory"), InfoText.Contains(TEXT("You Win")));
+	TestTrue(TEXT("Win scene info shows time"), InfoText.Contains(TEXT("7.25s")));
+	TestTrue(TEXT("Win scene info shows restart option"), InfoText.Contains(AStarterHUD::GetRestartLabel()));
 
 	return true;
 }

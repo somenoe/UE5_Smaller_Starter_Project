@@ -23,6 +23,8 @@ public:
 	static const TArray<FKey>& GetMenuUpKeys();
 	static const TArray<FKey>& GetMenuDownKeys();
 	static FKey GetMenuConfirmKey();
+	static FKey GetRestartKey();
+	static const TArray<FKey>& GetMenuShortcutKeys();
 
 	static const TArray<FKey>& GetMoveUpKeys();
 	static const TArray<FKey>& GetMoveDownKeys();
@@ -41,12 +43,16 @@ public:
 	void OnMenuUpPressed(FKey Key);
 	void OnMenuDownPressed(FKey Key);
 	void OnMenuConfirmPressed(FKey Key);
+	void OnRestartPressed(FKey Key);
+	void OnMenuShortcutPressed(FKey Key);
 
 	virtual void RequestQuit();
 	virtual void ToggleFullscreen();
 	virtual void AdjustZoom(float ZoomDelta);
 	virtual void NavigateMenu(int32 Direction);
 	virtual void ConfirmMenuSelection();
+	virtual void RestartGame();
+	virtual void SelectMenuItem(int32 Index);
 	virtual void MovePlayer(FIntPoint Delta);
 
 private:
