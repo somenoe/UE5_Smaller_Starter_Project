@@ -16,7 +16,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterHintTextTest,
 bool FStarterHintTextTest::RunTest(const FString& Parameters)
 {
 	const FString Hint = AStarterHUD::GetHintText();
-	TestEqual(TEXT("Hint text matches"), Hint, FString(TEXT("hello!\n\nesc - exit\nf11 - toggle fullscreen\n+ / - - zoom")));
+	TestEqual(TEXT("Hint text matches"), Hint, FString(TEXT("hello!\n\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom")));
+	TestTrue(TEXT("Hint mentions navigation keys"), Hint.Contains(TEXT("navigate")));
+	TestTrue(TEXT("Hint mentions select key"), Hint.Contains(TEXT("enter")));
 	TestTrue(TEXT("Hint mentions exit key"), Hint.Contains(TEXT("esc")));
 	TestTrue(TEXT("Hint mentions fullscreen key"), Hint.Contains(TEXT("f11")));
 	TestTrue(TEXT("Hint mentions zoom keys"), Hint.Contains(TEXT("+")) && Hint.Contains(TEXT("zoom")));
@@ -154,6 +156,84 @@ bool FStarterDisplaySettingsTest::RunTest(const FString& Parameters)
 {
 	const UGameUserSettings* Defaults = GetDefault<UGameUserSettings>();
 	TestTrue(TEXT("Windowed fullscreen by default"), Defaults->GetFullscreenMode() == EWindowMode::WindowedFullscreen);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMenuItemsTest,
+	"StarterRuntime.Menu.Items",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterMenuItemsTest::RunTest(const FString& Parameters)
+{
+	const TArray<FString>& Items = AStarterHUD::GetMenuItems();
+
+	TestTrue(TEXT("Menu has four items"), Items.Num() == 4);
+	TestEqual(TEXT("First item is Enter Game"), Items[0], FString(TEXT("Enter Game")));
+	TestEqual(TEXT("Second item is Settings"), Items[1], FString(TEXT("Settings")));
+	TestEqual(TEXT("Third item is Hints/Help"), Items[2], FString(TEXT("Hints/Help")));
+	TestEqual(TEXT("Fourth item is Exit"), Items[3], FString(TEXT("Exit")));
+	TestTrue(TEXT("Exit is the last item"), AStarterHUD::GetExitMenuItemIndex() == 3);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMenuScreenMappingTest,
+	"StarterRuntime.Menu.ScreenMapping",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterMenuScreenMappingTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Enter Game maps to game scene"), AStarterHUD::GetScreenForMenuItem(0) == EStarterScreen::GameScene);
+	TestTrue(TEXT("Settings maps to settings scene"), AStarterHUD::GetScreenForMenuItem(1) == EStarterScreen::SettingsScene);
+	TestTrue(TEXT("Hints/Help maps to help"), AStarterHUD::GetScreenForMenuItem(2) == EStarterScreen::Help);
+	TestTrue(TEXT("Exit maps back to menu"), AStarterHUD::GetScreenForMenuItem(3) == EStarterScreen::Menu);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterScreenTextTest,
+	"StarterRuntime.Menu.ScreenText",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterScreenTextTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Game scene text"), AStarterHUD::GetScreenText(EStarterScreen::GameScene), FString(TEXT("Game Scene")));
+	TestEqual(TEXT("Settings scene text"), AStarterHUD::GetScreenText(EStarterScreen::SettingsScene), FString(TEXT("Setting Scene")));
+	TestTrue(TEXT("Help screen shows hint text"), AStarterHUD::GetScreenText(EStarterScreen::Help).Contains(TEXT("f11")));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMenuKeysTest,
+	"StarterRuntime.Menu.Keys",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterMenuKeysTest::RunTest(const FString& Parameters)
+{
+	const TArray<FKey>& UpKeys = AStarterPlayerController::GetMenuUpKeys();
+	const TArray<FKey>& DownKeys = AStarterPlayerController::GetMenuDownKeys();
+
+	TestTrue(TEXT("Up includes arrow up"), UpKeys.Contains(EKeys::Up));
+	TestTrue(TEXT("Up includes W"), UpKeys.Contains(EKeys::W));
+	TestTrue(TEXT("Down includes arrow down"), DownKeys.Contains(EKeys::Down));
+	TestTrue(TEXT("Down includes S"), DownKeys.Contains(EKeys::S));
+	TestTrue(TEXT("Confirm key is Enter"), AStarterPlayerController::GetMenuConfirmKey() == EKeys::Enter);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMenuWiringTest,
+	"StarterRuntime.Menu.InputWiring",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStarterMenuWiringTest::RunTest(const FString& Parameters)
+{
+	AStarterTestPlayerController* PlayerController = NewObject<AStarterTestPlayerController>();
+
+	PlayerController->OnMenuUpPressed(EKeys::Up);
+	TestTrue(TEXT("Up requests navigate up"), PlayerController->MenuDirectionReceived == -1);
+
+	PlayerController->OnMenuDownPressed(EKeys::Down);
+	TestTrue(TEXT("Down requests navigate down"), PlayerController->MenuDirectionReceived == 1);
+
+	PlayerController->OnMenuConfirmPressed(EKeys::Enter);
+	TestTrue(TEXT("Confirm requests selection"), PlayerController->bConfirmMenuRequested);
 
 	return true;
 }

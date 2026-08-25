@@ -15,6 +15,8 @@ public:
 	bool bQuitRequested = false;
 	bool bToggleFullscreenRequested = false;
 	float ZoomDeltaReceived = 0.0f;
+	int32 MenuDirectionReceived = 0;
+	bool bConfirmMenuRequested = false;
 
 	virtual void RequestQuit() override
 	{
@@ -29,5 +31,15 @@ public:
 	virtual void AdjustZoom(float ZoomDelta) override
 	{
 		ZoomDeltaReceived = ZoomDelta;
+	}
+
+	virtual void NavigateMenu(int32 Direction) override
+	{
+		MenuDirectionReceived = Direction;
+	}
+
+	virtual void ConfirmMenuSelection() override
+	{
+		bConfirmMenuRequested = true;
 	}
 };

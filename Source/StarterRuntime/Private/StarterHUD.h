@@ -9,6 +9,14 @@
 
 class STextBlock;
 
+enum class EStarterScreen : uint8
+{
+	Menu,
+	GameScene,
+	SettingsScene,
+	Help,
+};
+
 UCLASS()
 class STARTERRUNTIME_API AStarterHUD : public AHUD
 {
@@ -23,15 +31,33 @@ public:
 	static float GetMaxZoomScale();
 	static float ClampZoomScale(float ZoomScale);
 
+	static FString GetMenuTitle();
+	static const TArray<FString>& GetMenuItems();
+	static int32 GetExitMenuItemIndex();
+	static EStarterScreen GetScreenForMenuItem(int32 Index);
+	static FString GetScreenText(EStarterScreen Screen);
+
 	virtual void BeginPlay() override;
 
 	float GetZoomScale() const;
 	void SetZoomScale(float InZoomScale);
 
+	EStarterScreen GetCurrentScreen() const;
+	int32 GetMenuSelectedIndex() const;
+	void NavigateMenu(int32 Direction);
+	void SelectMenu();
+	void ShowMenu();
+
 private:
-	void RefreshHint();
+	void RefreshFontSize();
+	void RebuildScreen();
 
 	float ZoomScale = 1.0f;
 	float BaseFontSize = 24.0f;
-	TSharedPtr<STextBlock> HintTextBlock;
+	EStarterScreen CurrentScreen = EStarterScreen::Menu;
+	int32 MenuSelectedIndex = 0;
+
+	TSharedPtr<STextBlock> TitleTextBlock;
+	TSharedPtr<STextBlock> SceneTextBlock;
+	TArray<TSharedPtr<STextBlock>> MenuItemBlocks;
 };

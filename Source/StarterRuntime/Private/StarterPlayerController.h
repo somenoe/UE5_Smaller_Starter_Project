@@ -19,14 +19,23 @@ public:
 	static const TArray<FKey>& GetZoomOutKeys();
 	static float GetZoomStep();
 
+	static const TArray<FKey>& GetMenuUpKeys();
+	static const TArray<FKey>& GetMenuDownKeys();
+	static FKey GetMenuConfirmKey();
+
 	virtual void SetupInputComponent() override;
 
 	void OnEscapePressed(FKey Key);
 	void OnToggleFullscreenPressed(FKey Key);
 	void OnZoomInPressed(FKey Key);
 	void OnZoomOutPressed(FKey Key);
+	void OnMenuUpPressed(FKey Key);
+	void OnMenuDownPressed(FKey Key);
+	void OnMenuConfirmPressed(FKey Key);
 
 	virtual void RequestQuit();
 	virtual void ToggleFullscreen();
 	virtual void AdjustZoom(float ZoomDelta);
+	virtual void NavigateMenu(int32 Direction);
+	virtual void ConfirmMenuSelection();
 };
