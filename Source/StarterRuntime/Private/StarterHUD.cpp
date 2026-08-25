@@ -28,7 +28,7 @@ namespace
 
 FString AStarterHUD::GetHintText()
 {
-	return TEXT("hello!\n\nwasd - move\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom");
+	return TEXT("hello!\n\nwasd / arrows - move\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom");
 }
 
 float AStarterHUD::GetHintFontSize(const FVector2D& ViewportSize, float ZoomScale)

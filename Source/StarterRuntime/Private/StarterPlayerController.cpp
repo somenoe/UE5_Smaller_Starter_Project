@@ -52,24 +52,28 @@ FKey AStarterPlayerController::GetMenuConfirmKey()
 	return EKeys::Enter;
 }
 
-FKey AStarterPlayerController::GetMoveUpKey()
+const TArray<FKey>& AStarterPlayerController::GetMoveUpKeys()
 {
-	return EKeys::W;
+	static const TArray<FKey> Keys = { EKeys::W, EKeys::Up };
+	return Keys;
 }
 
-FKey AStarterPlayerController::GetMoveDownKey()
+const TArray<FKey>& AStarterPlayerController::GetMoveDownKeys()
 {
-	return EKeys::S;
+	static const TArray<FKey> Keys = { EKeys::S, EKeys::Down };
+	return Keys;
 }
 
-FKey AStarterPlayerController::GetMoveLeftKey()
+const TArray<FKey>& AStarterPlayerController::GetMoveLeftKeys()
 {
-	return EKeys::A;
+	static const TArray<FKey> Keys = { EKeys::A, EKeys::Left };
+	return Keys;
 }
 
-FKey AStarterPlayerController::GetMoveRightKey()
+const TArray<FKey>& AStarterPlayerController::GetMoveRightKeys()
 {
-	return EKeys::D;
+	static const TArray<FKey> Keys = { EKeys::D, EKeys::Right };
+	return Keys;
 }
 
 float AStarterPlayerController::GetMoveInterval()
@@ -178,10 +182,22 @@ void AStarterPlayerController::OnMenuConfirmPressed(FKey Key)
 FIntPoint AStarterPlayerController::GetMovementDirection() const
 {
 	return ComputeMovementDirection(
-		IsInputKeyDown(GetMoveUpKey()),
-		IsInputKeyDown(GetMoveDownKey()),
-		IsInputKeyDown(GetMoveLeftKey()),
-		IsInputKeyDown(GetMoveRightKey()));
+		IsAnyKeyDown(GetMoveUpKeys()),
+		IsAnyKeyDown(GetMoveDownKeys()),
+		IsAnyKeyDown(GetMoveLeftKeys()),
+		IsAnyKeyDown(GetMoveRightKeys()));
+}
+
+bool AStarterPlayerController::IsAnyKeyDown(const TArray<FKey>& Keys) const
+{
+	for (const FKey& Key : Keys)
+	{
+		if (IsInputKeyDown(Key))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void AStarterPlayerController::PlayerTick(float DeltaTime)

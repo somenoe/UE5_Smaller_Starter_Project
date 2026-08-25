@@ -16,7 +16,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterHintTextTest,
 bool FStarterHintTextTest::RunTest(const FString& Parameters)
 {
 	const FString Hint = AStarterHUD::GetHintText();
-	TestEqual(TEXT("Hint text matches"), Hint, FString(TEXT("hello!\n\nwasd - move\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom")));
+	TestEqual(TEXT("Hint text matches"), Hint, FString(TEXT("hello!\n\nwasd / arrows - move\nup / down - navigate\nenter - select\nesc - back / exit\nf11 - toggle fullscreen\n+ / - - zoom")));
 	TestTrue(TEXT("Hint mentions movement keys"), Hint.Contains(TEXT("wasd")));
 	TestTrue(TEXT("Hint mentions navigation keys"), Hint.Contains(TEXT("navigate")));
 	TestTrue(TEXT("Hint mentions select key"), Hint.Contains(TEXT("enter")));
@@ -242,10 +242,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStarterMoveKeysTest,
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FStarterMoveKeysTest::RunTest(const FString& Parameters)
 {
-	TestTrue(TEXT("Move up key is W"), AStarterPlayerController::GetMoveUpKey() == EKeys::W);
-	TestTrue(TEXT("Move down key is S"), AStarterPlayerController::GetMoveDownKey() == EKeys::S);
-	TestTrue(TEXT("Move left key is A"), AStarterPlayerController::GetMoveLeftKey() == EKeys::A);
-	TestTrue(TEXT("Move right key is D"), AStarterPlayerController::GetMoveRightKey() == EKeys::D);
+	const TArray<FKey>& UpKeys = AStarterPlayerController::GetMoveUpKeys();
+	const TArray<FKey>& DownKeys = AStarterPlayerController::GetMoveDownKeys();
+	const TArray<FKey>& LeftKeys = AStarterPlayerController::GetMoveLeftKeys();
+	const TArray<FKey>& RightKeys = AStarterPlayerController::GetMoveRightKeys();
+
+	TestTrue(TEXT("Move up includes W"), UpKeys.Contains(EKeys::W));
+	TestTrue(TEXT("Move down includes S"), DownKeys.Contains(EKeys::S));
+	TestTrue(TEXT("Move left includes A"), LeftKeys.Contains(EKeys::A));
+	TestTrue(TEXT("Move right includes D"), RightKeys.Contains(EKeys::D));
+	TestTrue(TEXT("Move up includes arrow up"), UpKeys.Contains(EKeys::Up));
+	TestTrue(TEXT("Move down includes arrow down"), DownKeys.Contains(EKeys::Down));
+	TestTrue(TEXT("Move left includes arrow left"), LeftKeys.Contains(EKeys::Left));
+	TestTrue(TEXT("Move right includes arrow right"), RightKeys.Contains(EKeys::Right));
 
 	return true;
 }

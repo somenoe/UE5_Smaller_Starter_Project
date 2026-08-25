@@ -24,10 +24,10 @@ public:
 	static const TArray<FKey>& GetMenuDownKeys();
 	static FKey GetMenuConfirmKey();
 
-	static FKey GetMoveUpKey();
-	static FKey GetMoveDownKey();
-	static FKey GetMoveLeftKey();
-	static FKey GetMoveRightKey();
+	static const TArray<FKey>& GetMoveUpKeys();
+	static const TArray<FKey>& GetMoveDownKeys();
+	static const TArray<FKey>& GetMoveLeftKeys();
+	static const TArray<FKey>& GetMoveRightKeys();
 	static float GetMoveInterval();
 	static FIntPoint ComputeMovementDirection(bool bUp, bool bDown, bool bLeft, bool bRight);
 
@@ -51,6 +51,7 @@ public:
 
 private:
 	FIntPoint GetMovementDirection() const;
+	bool IsAnyKeyDown(const TArray<FKey>& Keys) const;
 
 	float MoveAccumulator = 0.0f;
 	FIntPoint LastMoveDirection = FIntPoint::ZeroValue;
